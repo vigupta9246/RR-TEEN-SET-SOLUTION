@@ -63,7 +63,7 @@ window.pushLeadToFirestore = async function(data) {
     if (data.message) notesParts.push(data.message);
     notesParts.push('(via ' + (data.pageSource || 'website') + ')');
 
-    await addDoc(collection(db, 'leads'), {
+    const lead = {
       ...(data.extra || {}), // optional extra fields (e.g. chatbot transcript); spread FIRST so it can never override the core fields below
       name: data.name,
       phone: data.phone,
@@ -78,7 +78,13 @@ window.pushLeadToFirestore = async function(data) {
       branch: 'Delhi',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
-    });
+    };
+    const leads = collection(db, 'leads');
+    try {
+      await addDoc(leads, { ...lead, privacyNoticeVersion: window.PRIVACY_NOTICE_VERSION || 'unknown', consentPurpose: 'enquiry' });
+    } catch (e) {
+      await addDoc(leads, lead); // rules may not allow the record fields yet; never lose the enquiry
+    }
     return true;
   } catch (e) {
     console.warn('[lead-capture] Could not save lead to CRM (Firestore rules may need updating):', e.message);

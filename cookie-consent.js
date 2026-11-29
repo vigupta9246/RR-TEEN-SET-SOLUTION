@@ -368,3 +368,30 @@
   };
 
 })();
+
+/* ── Privacy notices at the point of collection (DPDP) ─────────
+   Change the wording here, and update PRIVACY_NOTICE_VERSION with it. */
+window.PRIVACY_NOTICE_VERSION = '2026-11';
+(function () {
+  'use strict';
+  var link = ' See our <a href="/privacy-policy.html">Privacy Policy</a>.';
+  var enquiry = 'We use your name, phone number and project details only to respond to this request, arrange a site visit and prepare a quotation. Our service providers process this data for us.';
+  var notices = [
+    ['#enquiry-form #submit-btn, form[onsubmit*="handleEnquiry"] .submit-btn, #q-send, #lead-submit-btn', enquiry],
+    ['#careers-form .submit-btn', 'We use these details only to assess your application and contact you about work with us. By applying you confirm that you are 18 or older.'],
+    ['#n-submit-btn', 'We use these details only to handle your support request.']
+  ];
+  function add() {
+    notices.forEach(function (n) {
+      document.querySelectorAll(n[0]).forEach(function (button) {
+        if (button.previousElementSibling && button.previousElementSibling.classList.contains('rr-notice')) return;
+        var p = document.createElement('p');
+        p.className = 'rr-notice';
+        p.innerHTML = n[1] + link;
+        button.parentNode.insertBefore(p, button);
+      });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+  else add();
+})();

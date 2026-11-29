@@ -126,8 +126,8 @@ html[data-theme="dark"] .btn-outline{border-color:#8fa5e8}
 html[data-theme="dark"] .form-input,html[data-theme="dark"] .form-select,html[data-theme="dark"] textarea,html[data-theme="dark"] .msg.customer{background:#0d1117;color:#e6edf3;border-color:#30363d}
 html[data-theme="dark"] .error-msg{background:rgba(178,58,46,.18);border-color:rgba(255,120,100,.35);color:#ffb4a8}
 </style>
-<link rel="stylesheet" href="cookie-consent.css?v=20261129">
-<script src="cookie-consent.js?v=20261129"></script>
+<link rel="stylesheet" href="cookie-consent.css?v=20261130">
+<script src="cookie-consent.js?v=20261130"></script>
 </head>
 <body data-clarity-mask="true"><nav>
   <div class="logo" onclick="window.location.href='index.html'" style="cursor:pointer">
@@ -344,7 +344,7 @@ html[data-theme="dark"] .error-msg{background:rgba(178,58,46,.18);border-color:r
   </a>
 </div>
 <script src="main.js?v=20261114"></script><script src="site-search.js?v=2"></script>
-<script type="module" src="site-tracker.js?v=20261129"></script><script type="module" src="newsletter.js?v=20261129"></script><script src="chatbot-widget.js?v=20261129" defer></script>
+<script type="module" src="site-tracker.js?v=20261129"></script><script type="module" src="newsletter.js?v=20261130"></script><script src="chatbot-widget.js?v=20261130" defer></script>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
@@ -406,14 +406,20 @@ window.submitNewTicket = async () => {
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Submitting...';
   const ticketId = genTicketId();
   try {
-    await setDoc(doc(db, 'tickets', ticketId), {
+    const ticket = {
       ticketId, customerName: name, customerPhone: phone, customerEmail: email,
       subject, category, description: desc, linkedRef: ref || null,
       status: 'Open', priority: 'Medium',
       messages: [{ from: 'customer', text: desc, at: new Date() }],
       source: 'customer_portal',
       createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-    });
+    };
+    const ticketRef = doc(db, 'tickets', ticketId);
+    try {
+      await setDoc(ticketRef, { ...ticket, privacyNoticeVersion: window.PRIVACY_NOTICE_VERSION || 'unknown', consentPurpose: 'support' });
+    } catch (e) {
+      await setDoc(ticketRef, ticket);
+    }
     _lastNewTicketId = ticketId; _lastNewPhone = phone;
     document.getElementById('new-ticket-id').textContent = ticketId;
     document.getElementById('new-form-card').classList.add('hidden');

@@ -38,6 +38,7 @@
           <button type="submit">Subscribe</button>
         </form>
         <p id="nl-msg" role="status"></p>
+        <p class="rr-notice">We use your email only to send these updates. <a href="mailto:info@rrteensetsolution.com?subject=Unsubscribe&body=Please%20remove%20this%20email%20address%20from%20your%20updates.">Unsubscribe</a> &middot; <a href="/privacy-policy.html">Privacy Policy</a></p>
       </div>`;
     footer.prepend(bar);
 
@@ -65,11 +66,17 @@
         if (!existing.length) { try { await (await import('/appcheck-init.js?v=1')).enableAppCheck(app); } catch (e) { /* optional */ } }
         const db = getFirestore(app);
         const id = email.toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
-        await setDoc(doc(db, 'newsletter_signups', id), {
+        const signup = {
           email: email,
           source_page: window.location.pathname,
           created_at: serverTimestamp()
-        }, { merge: true });
+        };
+        const signupRef = doc(db, 'newsletter_signups', id);
+        try {
+          await setDoc(signupRef, { ...signup, privacyNoticeVersion: window.PRIVACY_NOTICE_VERSION || 'unknown', consentPurpose: 'newsletter' }, { merge: true });
+        } catch (e) {
+          await setDoc(signupRef, signup, { merge: true });
+        }
         msg.textContent = "✅ Subscribed! Thanks for joining.";
         msg.className = 'ok';
         form.reset();
