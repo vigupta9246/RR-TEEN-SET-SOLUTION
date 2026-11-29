@@ -27,7 +27,7 @@
   --cc-t:        280ms cubic-bezier(.4,0,.2,1);
 }
 
-*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+:where(#cc-banner,#cc-modal-overlay),:where(#cc-banner,#cc-modal-overlay) *,:where(#cc-banner,#cc-modal-overlay) *::before,:where(#cc-banner,#cc-modal-overlay) *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body.cc-modal-open { overflow: hidden; }
 
 /* ── HIDE FLOATING SETTINGS BTN COMPLETELY ───────────────── */
@@ -307,3 +307,8 @@ body.cc-modal-open { overflow: hidden; }
 [data-theme="dark"] .cc-banner-actions .cc-btn-primary,[data-theme="dark"] #cc-banner .cc-btn-primary{background:#6c9bff;border-color:#6c9bff;color:#0d1117}
 [data-theme="dark"] .cc-banner-actions .cc-btn-primary:hover{background:#8fb4ff;border-color:#8fb4ff}
 [data-theme="dark"] .cc-btn-outline{color:#cfe0ff;border-color:#4b5563}
+
+/* footer privacy links */
+.rr-legal-links{color:#8591a6;text-align:center;font-size:13px;line-height:2;margin:0;padding:8px 16px;width:100%}
+.rr-legal-links a{color:#8591a6;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+@media(max-width:700px){.rr-legal-links{padding-bottom:88px}}

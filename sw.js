@@ -2,7 +2,7 @@
    - pages: network first (always fresh when online), cached copy + offline page when not
    - same-origin css/js/images: stale-while-revalidate (instant repeat visits)
    - Google Fonts cached; everything else (Firebase, analytics, YouTube, forms) is never touched */
-const VERSION = 'v2'; // bumped: purges any previously cached private pages
+const VERSION = 'v3'; // bumped: purges any previously cached private pages
 const PREFIX = 'rr-';
 const C_STATIC = PREFIX + 'static-' + VERSION;
 const C_PAGES  = PREFIX + 'pages-' + VERSION;

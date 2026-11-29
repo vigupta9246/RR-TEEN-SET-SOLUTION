@@ -33,7 +33,7 @@
           <strong>Stay Updated</strong>
           <span>Tips, price updates &amp; project stories — no spam, unsubscribe anytime.</span>
         </div>
-        <form id="nl-form" novalidate>
+        <form id="nl-form" data-clarity-mask="true" novalidate>
           <input id="nl-email" type="email" placeholder="you@email.com" required autocomplete="email">
           <button type="submit">Subscribe</button>
         </form>
