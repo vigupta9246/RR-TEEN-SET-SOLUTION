@@ -72,6 +72,7 @@ const WORKER_URL = 'https://rrts-chatbot-v2.vikashlogistics00.workers.dev';
         <div id="chatbot-messages"></div>
         <div id="chatbot-typing"><span></span><span></span><span></span></div>
         <div id="chatbot-quick-replies"></div>
+        <div id="chatbot-privacy" style="font-size:11.5px;line-height:1.45;padding:6px 12px;opacity:.85">AI assistant. Messages are processed by Google's AI service. If you share your name and number, we save them with the chat to call you back. Do not share Aadhaar, bank or OTP details. <a href="/privacy-policy.html" style="color:inherit;text-decoration:underline">Privacy Policy</a></div>
         <div id="chatbot-input-row">
           <input type="text" id="chatbot-input" placeholder="Apna sawal likhein..." maxlength="500">
           <button id="chatbot-send-btn" aria-label="Send">
@@ -168,7 +169,7 @@ const WORKER_URL = 'https://rrts-chatbot-v2.vikashlogistics00.workers.dev';
       if (sessionStorage.getItem('rrts_chat_lead') === lead.phone) return; // already saved this session
     } catch (e) { /* storage blocked — continue */ }
     try {
-      await import('/lead-capture.js?v=20261015');
+      await import('/lead-capture.js?v=20261130');
       if (typeof window.pushLeadToFirestore !== 'function') return;
       const base = {
         name: lead.name,

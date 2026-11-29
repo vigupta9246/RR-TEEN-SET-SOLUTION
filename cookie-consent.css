@@ -312,3 +312,8 @@ body.cc-modal-open { overflow: hidden; }
 .rr-legal-links{color:#8591a6;text-align:center;font-size:13px;line-height:2;margin:0;padding:8px 16px;width:100%}
 .rr-legal-links a{color:#8591a6;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 @media(max-width:700px){.rr-legal-links{padding-bottom:88px}}
+
+/* notices next to forms */
+.rr-notice{font-size:12.5px;line-height:1.55;margin:4px 0 12px;color:inherit;opacity:.85;width:100%;grid-column:1/-1;text-align:left}
+.rr-notice a{color:inherit;text-decoration:underline}
+.cform .rr-notice{color:#e5eaf5;opacity:1}

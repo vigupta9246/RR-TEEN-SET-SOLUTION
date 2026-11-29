@@ -49,7 +49,7 @@ const db = getFirestore(app);
  */
 window.pushApplicantToCRM = async function (data) {
   try {
-    await addDoc(collection(db, 'jobApplications'), {
+    const application = {
       name: data.name || '',
       phone: data.phone || '',
       role: data.role || '',
@@ -61,7 +61,13 @@ window.pushApplicantToCRM = async function (data) {
       branch: 'Delhi',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
-    });
+    };
+    const applications = collection(db, 'jobApplications');
+    try {
+      await addDoc(applications, { ...application, privacyNoticeVersion: window.PRIVACY_NOTICE_VERSION || 'unknown', consentPurpose: 'job application' });
+    } catch (e) {
+      await addDoc(applications, application);
+    }
     return true;
   } catch (e) {
     console.warn('[careers-crm] Could not save application to CRM (Firestore rules may need updating):', e.message);

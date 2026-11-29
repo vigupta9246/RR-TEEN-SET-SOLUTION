@@ -38,8 +38,8 @@
 <meta name="geo.region" content="IN-DL">
 
 
-<link rel="stylesheet" href="cookie-consent.css?v=20261129">
-<script src="cookie-consent.js?v=20261129"></script>
+<link rel="stylesheet" href="cookie-consent.css?v=20261130">
+<script src="cookie-consent.js?v=20261130"></script>
 </head><body class="rv-page"><nav aria-label="Main Navigation">
   <div class="logo">
     <div class="logo-img-wrap"><img src="images/rr-logo-original.png" alt="R.R Teen Set Solution Logo" class="logo-img" width="400" height="174"></div><div class="logo-tag">Steel &amp; Shed Experts · Delhi NCR</div>
@@ -134,6 +134,10 @@
 
     <div class="rv-hp" aria-hidden="true"><label>Leave this empty<input type="text" id="r-hp" name="website" tabindex="-1" autocomplete="off"></label></div>
 
+    <div class="rv-field" id="f-consent">
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;text-transform:none;letter-spacing:0;cursor:pointer"><input type="checkbox" id="r-consent" style="width:20px;height:20px;min-width:20px;margin:2px 0 0;flex:none"><span>I agree that my name, city, review and photo may be published on this website. I can ask for removal at any time. <a href="/privacy-policy.html" style="text-decoration:underline">Privacy Policy</a></span></label>
+      <div class="rr-notice" id="r-consent-err" role="alert" hidden style="color:#c92d14;opacity:1">Please tick this box so we can publish your review.</div>
+    </div>
     <button type="submit" class="rv-btn rv-btn-gold rv-submit" id="rv-submit"><svg class="rv-icon" aria-hidden="true"><use href="#rv-star"/></svg><span id="rv-submit-t">Submit Review</span></button>
     <div class="rv-trust"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No login needed</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Takes 60 seconds</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Checked before it goes live</span></div>
   </form>
@@ -177,7 +181,7 @@
   </div>
 <p class="rr-legal-links"><a href="/privacy-policy.html">Privacy Policy</a> &middot; <a href="/cookie-policy.html">Cookie Policy</a> &middot; <a role="button" tabindex="0" onclick="CookieConsent.openSettings()" onkeydown="if(event.key==='Enter')this.click()">Cookie Settings</a></p>
 </footer>
-<script src="main.js?v=20261114"></script><script src="site-search.js?v=2"></script><script type="module" src="site-tracker.js?v=20261129"></script><script type="module" src="newsletter.js?v=20261129"></script><script src="chatbot-widget.js?v=20261129" defer></script>
+<script src="main.js?v=20261114"></script><script src="site-search.js?v=2"></script><script type="module" src="site-tracker.js?v=20261129"></script><script type="module" src="newsletter.js?v=20261130"></script><script src="chatbot-widget.js?v=20261130" defer></script>
 
 <script type="module">
 const CFG = {
@@ -196,10 +200,16 @@ function fbInit() {
 }
 async function fbSaveReview(p) {
   const { fs, db } = await fbInit();
-  await fs.setDoc(fs.doc(db, 'testimonials', p.reviewId), { ...p, createdAt: fs.serverTimestamp() });
+  const ref = fs.doc(db, 'testimonials', p.reviewId), review = { ...p, createdAt: fs.serverTimestamp() };
+  try {
+    await fs.setDoc(ref, { ...review, publishConsent: true, privacyNoticeVersion: window.PRIVACY_NOTICE_VERSION || 'unknown' });
+  } catch (e) {
+    if (e && e.code !== 'permission-denied') throw e;
+    await fs.setDoc(ref, review); // rules may not allow the record fields yet
+  }
 }
 async function fbPushLead(d) {           // phone goes to the private CRM leads list, never into the public review document
-  await import('./lead-capture.js?v=20261015');
+  await import('./lead-capture.js?v=20261130');
   if (window.pushLeadToFirestore) await window.pushLeadToFirestore(d);
 }
 /*FB-END*/
@@ -305,6 +315,7 @@ function validate() {
   if (v.city.length < 2) { $('#f-city').classList.add('has-err'); bad.push('#r-city'); }
   if (v.text.length < 10) { $('#f-text').classList.add('has-err'); bad.push('#r-text'); }
   if ($('#r-phone').value.trim() && !/^[6-9]\d{9}$/.test(v.phone)) { $('#f-phone').classList.add('has-err'); bad.push('#r-phone'); }
+  const agreed = $('#r-consent').checked; $('#r-consent-err').hidden = agreed; if (!agreed) bad.push('#r-consent');
   if (bad.length) { const el = $(bad[0]); el.focus(); el.scrollIntoView({ behavior: rm ? 'auto' : 'smooth', block: 'center' }); return null; }
   return v;
 }
