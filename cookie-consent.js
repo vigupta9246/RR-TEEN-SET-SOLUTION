@@ -13,22 +13,12 @@
   // ─── CONFIGURATION ────────────────────────────────────────
   const CONFIG = {
     storageKey: 'cc_preferences',       // localStorage key
-    version: '1.0',                     // bump to re-show banner after policy change
+    version: '2.0',                     // bump to re-show banner after policy change
     bannerDelay: 800,                   // ms before banner appears
     animDuration: 320,                  // ms for transitions
 
-    // Scripts to inject on consent — add your real ones here
-    scripts: {
-      analytics: [
-        // Example: Google Analytics
-        // { type: 'src', value: 'https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXX' },
-        // { type: 'inline', value: "window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-XXXXXXXX');" }
-      ],
-      marketing: [
-        // Example: Facebook Pixel
-        // { type: 'inline', value: "!function(f,b,e,v,n,t,s)..." }
-      ]
-    }
+    gaId: 'G-N28CZBQ66C',
+    clarityId: 'yobjqcf0im'
   };
 
   // ─── STATE ────────────────────────────────────────────────
@@ -52,27 +42,57 @@
     } catch (e) { return null; }
   }
 
-  // ─── SCRIPT INJECTION ─────────────────────────────────────
-  function injectScripts(category) {
-    const scripts = CONFIG.scripts[category] || [];
-    scripts.forEach(s => {
-      if (s.type === 'src') {
-        if (document.querySelector(`script[src="${s.value}"]`)) return;
-        const el = document.createElement('script');
-        el.src = s.value; el.async = true;
-        document.head.appendChild(el);
-      } else if (s.type === 'inline') {
-        const el = document.createElement('script');
-        el.textContent = s.value;
-        document.head.appendChild(el);
-      }
+  // ─── TRACKERS ─────────────────────────────────────────────
+  // Nothing from Google Analytics or Clarity is requested until the visitor
+  // allows analytics. Events fired before that are dropped, not queued.
+  let allowed = false;
+  let loaded = false;
+
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { if (allowed) window.dataLayer.push(arguments); };
+
+  function addScript(src) {
+    const el = document.createElement('script');
+    el.src = src; el.async = true;
+    document.head.appendChild(el);
+  }
+
+  function loadTrackers() {
+    allowed = true;
+    window['ga-disable-' + CONFIG.gaId] = false;
+    if (loaded) return;
+    loaded = true;
+    window.gtag('js', new Date());
+    window.gtag('config', CONFIG.gaId);
+    addScript('https://www.googletagmanager.com/gtag/js?id=' + CONFIG.gaId);
+    window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+    window.clarity('consent');
+    addScript('https://www.clarity.ms/tag/' + CONFIG.clarityId);
+  }
+
+  function clearTrackerCookies() {
+    const host = location.hostname.replace(/^www\./, '');
+    document.cookie.split(';').forEach(c => {
+      const name = c.split('=')[0].trim();
+      if (!/^(_ga|_gid|_gat|_clck|_clsk)/.test(name)) return;
+      ['', '; domain=' + host, '; domain=.' + host].forEach(d => {
+        document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + d;
+      });
     });
   }
 
   function applyConsent(p) {
-    if (p.analytics) injectScripts('analytics');
-    if (p.marketing) injectScripts('marketing');
-    // Dispatch event for other scripts to listen
+    if (p.analytics) {
+      loadTrackers();
+    } else {
+      const wasLoaded = loaded;
+      allowed = false;
+      window['ga-disable-' + CONFIG.gaId] = true;
+      if (wasLoaded && window.clarity) window.clarity('consent', false);
+      clearTrackerCookies();
+      // Scripts already running cannot be unloaded; a reload removes them.
+      if (wasLoaded) setTimeout(() => location.reload(), CONFIG.animDuration);
+    }
     window.dispatchEvent(new CustomEvent('cc:consent', { detail: p }));
   }
 
@@ -98,7 +118,7 @@
         </div>
         <div class="cc-banner-text">
           <strong>We use cookies</strong>
-          <p>We use essential cookies to make our site work. With your consent, we may also use analytics and marketing cookies to improve your experience and show relevant content. <a href="cookie-policy.html" class="cc-link">Cookie Policy</a> · <a href="privacy-policy.html" class="cc-link">Privacy Policy</a></p>
+          <p>We use essential cookies to make our site work. With your consent, we may also use analytics tools (Google Analytics and Microsoft Clarity) to see how the site is used and improve it. <a href="cookie-policy.html" class="cc-link">Cookie Policy</a> · <a href="privacy-policy.html" class="cc-link">Privacy Policy</a></p>
         </div>
         <div class="cc-banner-actions">
           <button id="cc-manage" class="cc-btn cc-btn-ghost" >Manage Preferences</button>
@@ -118,7 +138,6 @@
     el.setAttribute('aria-modal', 'true');
 
     const analytics = current?.analytics ?? false;
-    const marketing = current?.marketing ?? false;
 
     el.innerHTML = `
       <div class="cc-modal" role="document">
@@ -163,7 +182,7 @@
                   Analytics Cookies
                 </div>
                 <p class="cc-category-desc">Help us understand how visitors use the site — page views, traffic sources, and behaviour patterns. Used to improve content.</p>
-                <div class="cc-examples">Examples: Google Analytics, Mixpanel</div>
+                <div class="cc-examples">Google Analytics, Microsoft Clarity, visit and click counts</div>
               </div>
               <label class="cc-toggle" aria-label="Toggle analytics cookies">
                 <input type="checkbox" id="cc-analytics-toggle" class="cc-toggle-input" ${analytics ? 'checked' : ''}>
@@ -175,26 +194,6 @@
             </div>
           </div>
 
-          <!-- Marketing -->
-          <div class="cc-category">
-            <div class="cc-category-header">
-              <div class="cc-category-info">
-                <div class="cc-category-name">
-                  <span class="cc-badge cc-badge-optional">Optional</span>
-                  Marketing Cookies
-                </div>
-                <p class="cc-category-desc">Used to deliver relevant ads and track campaign performance. May share data with advertising partners.</p>
-                <div class="cc-examples">Examples: Facebook Pixel, Google Ads</div>
-              </div>
-              <label class="cc-toggle" aria-label="Toggle marketing cookies">
-                <input type="checkbox" id="cc-marketing-toggle" class="cc-toggle-input" ${marketing ? 'checked' : ''}>
-                <div class="cc-toggle-track">
-                  <div class="cc-toggle-thumb"></div>
-                </div>
-                <span class="cc-toggle-label" id="cc-marketing-label">${marketing ? 'Enabled' : 'Disabled'}</span>
-              </label>
-            </div>
-          </div>
         </div>
 
         <div class="cc-modal-footer">
@@ -232,7 +231,7 @@
     });
 
     // Update labels on toggle
-    ['analytics', 'marketing'].forEach(cat => {
+    ['analytics'].forEach(cat => {
       const toggle = document.getElementById(`cc-${cat}-toggle`);
       const label = document.getElementById(`cc-${cat}-label`);
       if (toggle && label) {
@@ -254,8 +253,7 @@
     document.getElementById('cc-save-prefs')?.addEventListener('click', () => {
       const p = {
         necessary: true,
-        analytics: document.getElementById('cc-analytics-toggle')?.checked || false,
-        marketing: document.getElementById('cc-marketing-toggle')?.checked || false
+        analytics: document.getElementById('cc-analytics-toggle')?.checked || false
       };
       savePrefs(p);
       applyConsent(p);
@@ -265,7 +263,7 @@
 
     // Accept all from modal
     document.getElementById('cc-accept-all-modal')?.addEventListener('click', () => {
-      const p = { necessary: true, analytics: true, marketing: true };
+      const p = { necessary: true, analytics: true };
       savePrefs(p);
       applyConsent(p);
       closeModal();
@@ -319,7 +317,7 @@
 
       // Accept All
       document.getElementById('cc-accept')?.addEventListener('click', () => {
-        const p = { necessary: true, analytics: true, marketing: true };
+        const p = { necessary: true, analytics: true };
         savePrefs(p);
         applyConsent(p);
         hideBanner(banner);
@@ -328,8 +326,9 @@
 
       // Reject All
       document.getElementById('cc-reject')?.addEventListener('click', () => {
-        const p = { necessary: true, analytics: false, marketing: false };
+        const p = { necessary: true, analytics: false };
         savePrefs(p);
+        applyConsent(p);
         hideBanner(banner);
         showFloatingBtn();
       });

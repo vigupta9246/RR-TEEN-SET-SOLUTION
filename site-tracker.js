@@ -40,7 +40,12 @@ const db = getFirestore(app);
 
 const currentPage = () => location.pathname.replace(/^\//, '') || 'index.html';
 
+function analyticsAllowed() {
+  try { return !!window.CookieConsent?.getPrefs()?.analytics; } catch (e) { return false; }
+}
+
 function logEvent(colName, data) {
+  if (!analyticsAllowed()) return;
   addDoc(collection(db, colName), { ...data, page: currentPage(), ts: serverTimestamp() })
     .catch(err => console.warn(`[site-tracker] Could not log ${colName}:`, err.message));
 }
@@ -70,7 +75,14 @@ document.addEventListener('click', (e) => {
 // One event per page load. Fired immediately — this script is loaded
 // with `defer`/`type="module"`, both of which already wait for the DOM,
 // so no extra "DOMContentLoaded" listener is needed here.
-logEvent('pageViews', {
-  pageTitle: document.title || '',
-  referrer: document.referrer || ''
-});
+let viewLogged = false;
+function logPageView() {
+  if (viewLogged || !analyticsAllowed()) return;
+  viewLogged = true;
+  logEvent('pageViews', {
+    pageTitle: document.title || '',
+    referrer: document.referrer || ''
+  });
+}
+logPageView();
+window.addEventListener('cc:consent', logPageView);
