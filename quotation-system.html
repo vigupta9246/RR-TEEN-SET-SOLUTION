@@ -709,11 +709,11 @@ html.attendance-boot #attendance-screen{display:block!important}
     <div class="login-title">Quotation &amp; Invoice Portal</div>
     <div class="field-group">
       <label class="field-label">Email Address</label>
-      <input type="email" id="l-email" class="field-input" placeholder="admin@rrteenset.com">
+      <input type="email" id="l-email" class="field-input" placeholder="you@example.com" autocomplete="username">
     </div>
     <div class="field-group">
       <label class="field-label">Password</label>
-      <input type="password" id="l-pass" class="field-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+      <input type="password" id="l-pass" autocomplete="current-password" class="field-input" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
     </div>
     <div class="login-remember">
       <input type="checkbox" id="l-remember">
@@ -1724,7 +1724,7 @@ html.attendance-boot #attendance-screen{display:block!important}
           <div class="form-grid" style="margin-bottom:16px">
             <div class="form-group"><label class="form-label" for="tm-name">Full Name *</label><input type="text" id="tm-name" class="form-input"></div>
             <div class="form-group"><label class="form-label" for="tm-email">Email *</label><input type="email" id="tm-email" class="form-input"></div>
-            <div class="form-group"><label class="form-label" for="tm-pass">Temporary Password *</label><input type="text" id="tm-pass" class="form-input" placeholder="Min 8 characters" minlength="8"></div>
+            <div class="form-group"><label class="form-label" for="tm-pass">Temporary Password *</label><input type="text" id="tm-pass" class="form-input" placeholder="Min 12 characters" minlength="12"></div>
             <div class="form-group">
               <label class="form-label" for="tm-role">Role</label>
               <select id="tm-role" class="form-select">
@@ -2552,7 +2552,6 @@ const ROLE_PERMISSIONS = {
   // who has no reason to see wage data.
   Accounts: ['dashboard','invoice-create','invoices','labour','customers','tickets','testimonials','employee-profile']
 };
-const ADMIN_EMAIL = 'admin@rrteenset.com'; // bootstrap: this email always becomes Admin on first login
 const BRANCH = 'Delhi'; // single branch today — tagged on every new record so a 2nd branch later needs only a picker UI, not a data migration
 
 // Free image hosting for Work Progress Photos — an unsigned upload preset,
@@ -2764,10 +2763,49 @@ window._gotoPage = (key, page) => {
   window.scrollTo({top: document.querySelector('.section.active .table-card')?.offsetTop - 80 || 0, behavior:'smooth'});
 };
 
+// ── IDLE SIGN-OUT ───────────────────────────────────────────────
+// 30 minutes without activity, or 12 hours when "Keep me signed in" was
+// ticked. Timestamps (not one long timer) so it also works after a phone
+// sleeps or the page is reopened.
+const IDLE_KEY = 'rrts_last_active', REMEMBER_KEY = 'rrts_remember';
+function idleStore(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+}
+let idleLastSeen = Date.now();
+function idleExpired() {
+  const limit = idleStore(REMEMBER_KEY) === '1' ? 12 * 3600e3 : 30 * 60e3;
+  const last = Math.max(Number(idleStore(IDLE_KEY)) || 0, idleLastSeen);
+  return Date.now() - last > limit;
+}
+function idleTouch() { idleLastSeen = Date.now(); idleStore(IDLE_KEY, String(idleLastSeen)); }
+function idleCheck() {
+  if (PORTAL_MODE || !auth.currentUser || !idleExpired()) return false;
+  signOut(auth).then(() => {
+    const el = document.getElementById('login-err');
+    if (el) el.textContent = 'You were signed out after a period of inactivity. Please sign in again.';
+  });
+  return true;
+}
+['pointerdown','keydown','scroll','touchstart'].forEach(ev =>
+  document.addEventListener(ev, () => {
+    if (!idleCheck() && Date.now() - idleLastSeen > 15000) idleTouch();
+  }, { capture: true, passive: true }));
+setInterval(idleCheck, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
+
 // ── AUTH ────────────────────────────────────────────────────────
+let idleSessionStarted = false;
 onAuthStateChanged(auth, async u => {
   if (PORTAL_MODE) return; // customer portal link — login/app screens stay hidden regardless of auth state
   if (u) {
+    if (!idleSessionStarted) {
+      // A restored session carries the previous visit's timestamp.
+      idleSessionStarted = true;
+      const stored = Number(idleStore(IDLE_KEY)) || 0;
+      if (stored) idleLastSeen = stored;
+      if (idleCheck()) return;
+      idleTouch();
+    }
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
     document.getElementById('user-email').textContent = u.email;
@@ -2781,6 +2819,7 @@ onAuthStateChanged(auth, async u => {
       Sentry.setTag('role', currentUserRole || 'unknown');
     }
   } else {
+    idleSessionStarted = false;
     document.getElementById('login-screen').style.display = 'flex';
     document.getElementById('app').style.display = 'none';
     currentUserRole = null;
@@ -2795,8 +2834,9 @@ async function loadCurrentUserRole(u) {
     if (snap.exists()) {
       currentUserRole = snap.data().role || 'Sales';
     } else {
-      // First-ever login for this account — bootstrap. Known admin email = Admin, else default Sales.
-      currentUserRole = (u.email === ADMIN_EMAIL) ? 'Admin' : 'Sales';
+      // No team record yet. Admins are only created from the Team tab; the
+      // rules refuse this write unless a matching invite exists.
+      currentUserRole = 'Sales';
       await setDoc(ref, { email: u.email, name: u.email.split('@')[0], role: currentUserRole, createdAt: serverTimestamp() });
     }
   } catch(e) {
@@ -2858,7 +2898,7 @@ window.addTeamMember = async (btn) => {
   const g = id => document.getElementById(id).value;
   const name = g('tm-name').trim(), email = g('tm-email').trim(), pass = g('tm-pass'), role = g('tm-role');
   if (!name || !email || !pass) { toast('Name, email and password are required.', 'warning'); return; }
-  if (pass.length < 8) { toast('Password must be at least 8 characters long.', 'warning'); return; }
+  if (pass.length < 12) { toast('Password must be at least 12 characters long.', 'warning'); return; }
   setBtnLoading(btn, true, 'Creating...');
   try {
     // SECURITY: write the invite doc FIRST, before the Auth account even
@@ -2947,7 +2987,7 @@ window.showEmployeeProfile = async (uid, isSelf=false) => {
   } catch(e) { /* non-fatal — profile still renders without this section */ }
 
   const joined = member.createdAt?.toDate ? member.createdAt.toDate().toLocaleDateString('en-IN') : '—';
-  const roleLockBadge = (member.email === ADMIN_EMAIL)
+  const roleLockBadge = (uid === auth.currentUser?.uid)
     ? ''
     : (member.roleLocked !== false
         ? `<span style="display:inline-flex;align-items:center;gap:4px;background:var(--bg);border:1px solid var(--border);padding:2px 7px;border-radius:2px;font-size:11px;font-weight:600"><svg viewBox="0 0 24 24" class="ic" style="width:10px;height:10px"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Role Locked</span>`
@@ -3022,10 +3062,10 @@ window.renderTeam = () => {
   tbody.innerHTML = allTeam.length === 0
     ? `<tr><td colspan="5" style="text-align:center;padding:32px;color:#64748b">No team members yet</td></tr>`
     : allTeam.map(t => {
-        const isPrimaryAdmin = t.email === ADMIN_EMAIL;
-        const isLocked = t.roleLocked !== false && !isPrimaryAdmin; // locked by default for every member except the fixed primary admin
-        const roleCell = isPrimaryAdmin
-          ? `<select class="form-select" style="padding:4px 8px;font-size:12px" disabled title="Primary admin role fixed"><option selected>Admin</option></select>`
+        const isSelf = t.id === auth.currentUser?.uid; // nobody changes their own role (avoids Admin lockout)
+        const isLocked = t.roleLocked !== false && !isSelf; // locked by default
+        const roleCell = isSelf
+          ? `<select class="form-select" style="padding:4px 8px;font-size:12px" disabled title="You cannot change your own role"><option selected>${esc(t.role)}</option></select>`
           : isLocked
             ? `<span style="display:inline-flex;align-items:center;gap:5px;background:var(--bg);border:1px solid var(--border);padding:3px 8px;border-radius:2px;font-size:12px;font-weight:600">
                  <svg viewBox="0 0 24 24" class="ic" style="width:12px;height:12px"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -4721,6 +4761,8 @@ window.doLogin = async () => {
   errEl.classList.remove('success'); errEl.textContent = '';
   try {
     await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+    idleStore(REMEMBER_KEY, remember ? '1' : '0');
+    idleTouch(); // fresh sign-in must not inherit an old timestamp
     await signInWithEmailAndPassword(auth, email, pass);
   } catch(e) {
     if (e.code === 'auth/multi-factor-auth-required') {
