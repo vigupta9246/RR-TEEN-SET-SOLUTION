@@ -1773,7 +1773,7 @@ html.attendance-boot #attendance-screen{display:block!important}
         <div style="background:#fff9f6;border:1.5px solid var(--orange);border-radius:12px;padding:16px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap">
           <div>
             <div style="font-weight:700;font-size:14px;color:var(--navy)">Full Data Backup</div>
-            <div style="font-size:12.5px;color:#667077;margin-top:3px">Downloads everything — quotations, invoices, leads, customers, payments, team &amp; tickets — as one file. Keep it somewhere safe (Google Drive, etc).</div>
+            <div style="font-size:12.5px;color:#667077;margin-top:3px">Downloads everything — quotations, invoices, leads, customers, payments, labour, attendance, wages, job applications, newsletter, team &amp; tickets — as one file. It holds personal data: keep it in a private place and never share the file.</div>
           </div>
           <button class="btn-export" onclick="downloadFullBackup()" style="white-space:nowrap"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Download Full Backup</button>
         </div>
@@ -2448,6 +2448,22 @@ window.downloadFullBackup = async () => {
     ]);
     const toList = snap => { const list = []; snap.forEach(d => list.push({ id: d.id, ...d.data() })); return list; };
 
+    const MORE = { labour:'labour', attendance:'attendance', wagePayments:'wagePayments', holidays:'holidays',
+                   jobApplications:'jobApplications', newsletterSignups:'newsletter_signups', invites:'invited' };
+    const more = {};
+    await Promise.all(Object.entries(MORE).map(async ([key, name]) => { more[key] = toList(await getDocs(collection(db, name))); }));
+    // Attendance PINs and link tokens are access secrets, not records: leave them out.
+    more.labour = more.labour.map(({ attendanceToken, ...rest }) => rest);
+    more.attendance = more.attendance.map(({ pin, token, ...rest }) => rest);
+    // These two collections allow reading by ID only, not listing.
+    const byId = async (name, ids) => {
+      const out = [];
+      for (const id of ids) { const d = await getDoc(doc(db, name, id)); if (d.exists()) out.push({ id, ...d.data() }); }
+      return out;
+    };
+    const settings = await byId('settings', ['approvalConfig', 'attendanceLocations', 'steelRate']);
+    const counters = await byId('counters', ['quotations', 'invoices']);
+
     const backup = {
       exportedAt: new Date().toISOString(),
       exportedBy: auth.currentUser?.email || 'unknown',
@@ -2455,10 +2471,11 @@ window.downloadFullBackup = async () => {
       quotations, leads, invoices, customers, tickets, testimonials,
       payments: toList(paymentsSnap),
       team: toList(usersSnap),
-      activityLog: toList(activitySnap)
+      activityLog: toList(activitySnap),
+      ...more, settings, counters
     };
 
-    const counts = Object.fromEntries(['quotations','leads','invoices','customers','tickets','testimonials','payments','team','activityLog'].map(k => [k, backup[k].length]));
+    const counts = Object.fromEntries(['quotations','leads','invoices','customers','tickets','testimonials','payments','team','activityLog','labour','attendance','wagePayments','jobApplications','newsletterSignups'].map(k => [k, backup[k].length]));
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
