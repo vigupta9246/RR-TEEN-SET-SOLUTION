@@ -4,7 +4,7 @@
 One step per pull request; check the CRM on live data before the next one.
 
 1. Styles -> `crm/crm.css` (done)
-2. Public screens (customer portal, worker attendance) -> own JS modules
+2. Customer portal -> `crm/portal.js`, worker screen -> `crm/attendance.js` (done)
 3. Shared base (Firebase setup, dialogs, helpers, cache) -> `crm/core.js`
 4. One module per area: labour, invoices, quotations, leads, admin
 
