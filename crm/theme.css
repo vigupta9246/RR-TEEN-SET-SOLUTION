@@ -175,3 +175,7 @@ body{font-family:'Plus Jakarta Sans','IBM Plex Sans',system-ui,sans-serif;backgr
 .today-count{display:inline-block;margin-left:8px;min-width:22px;text-align:center;font-size:12px;font-weight:800;background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px}
 .today-count:empty{display:none}
 .today-card .followup-row{gap:12px}
+
+/* ── Invoices ────────────────────────────────────────── */
+@media(max-width:900px){#invoices .stats-grid{grid-template-columns:1fr 1fr!important}}
+.fu-chip.due{white-space:nowrap}

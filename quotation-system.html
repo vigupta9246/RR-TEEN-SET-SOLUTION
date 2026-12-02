@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=5">
+<link rel="stylesheet" href="/crm/theme.css?v=6">
 </head>
 <body>
 
@@ -898,7 +898,7 @@
           </div>
           <div class="filter-row">
             <label style="font-size:13px;font-weight:700;color:var(--muted)">Status:</label>
-            <select id="inv-filter-status" class="form-select" style="padding:9px 12px;font-size:13px" onchange="handleInvoicesSearch(document.getElementById('inv-search-input').value)">
+            <select id="inv-filter-status" class="form-select" style="display:none" onchange="handleInvoicesSearch(document.getElementById('inv-search-input').value)">
               <option value="">All</option>
               <option value="unpaid">Unpaid</option>
               <option value="partial">Partial</option>
@@ -907,9 +907,10 @@
           </div>
           <button class="btn-export" onclick="exportInvoicesCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+        <div class="pill-row" id="inv-pills" role="group" aria-label="Filter invoices"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-            <table class="data-table">
+            <table class="data-table mobile-cards">
               <thead><tr>
                 <th>Invoice ID</th><th>Customer</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th>
               </tr></thead>
@@ -6570,12 +6571,28 @@ function invoiceStatusOf(inv) {
   return 'partial';
 }
 
+let invOverdueOnly = false;
+window.setInvPill = k => {
+  invOverdueOnly = k === 'overdue';
+  document.getElementById('inv-filter-status').value = k === 'overdue' ? '' : k;
+  renderInvoices(document.getElementById('inv-search-input')?.value || '');
+};
 window.renderInvoices = (search='', keepPage=false) => {
   const tbody = document.getElementById('invoices-tbody');
   const statusFilter = document.getElementById('inv-filter-status')?.value;
   let list = allInvoices.filter(i => !i.deleted);
   if (search) { const s=search.toLowerCase(); list=list.filter(i=>i.cname?.toLowerCase().includes(s)||i.cphone?.includes(s)||i.invId?.toLowerCase().includes(s)); }
-  if (statusFilter) list = list.filter(i => invoiceStatusOf(i) === statusFilter);
+  // Pills: counts on the search-filtered list. 'overdue' = still has a balance and its due date has passed.
+  const todayStr = new Date().toISOString().split('T')[0];
+  const balOf = i => Math.max(0, (i.total||0) - (i.amountPaid||0));
+  const isOverdue = i => balOf(i) > 0 && i.dueDate && i.dueDate < todayStr;
+  const ic = { '':list.length, unpaid:0, partial:0, paid:0, overdue:0 };
+  list.forEach(i => { ic[invoiceStatusOf(i)]++; if (isOverdue(i)) ic.overdue++; });
+  const selP = invOverdueOnly ? 'overdue' : (statusFilter || '');
+  document.getElementById('inv-pills').innerHTML = [['','All'],['unpaid','Unpaid'],['partial','Partial'],['paid','Paid'],['overdue','Overdue']].map(([k,lab]) =>
+    `<button type="button" class="pill${selP===k?' on':''}" aria-pressed="${selP===k}" onclick="setInvPill('${k}')">${lab}<i>${ic[k]||0}</i></button>`).join('');
+  if (invOverdueOnly) list = list.filter(isOverdue);
+  else if (statusFilter) list = list.filter(i => invoiceStatusOf(i) === statusFilter);
 
   const { pageItems, page, totalPages, total } = paginateList(list, 'invoices', keepPage);
   tbody.innerHTML = pageItems.length === 0
@@ -6587,14 +6604,16 @@ window.renderInvoices = (search='', keepPage=false) => {
         const badge = status === 'paid' ? '<span class="badge-paid">Paid</span>'
                     : status === 'partial' ? '<span class="badge-partial">Partial</span>'
                     : '<span class="badge-unpaid">Unpaid</span>';
+        const late = isOverdue(i) ? Math.floor((new Date(todayStr) - new Date(i.dueDate)) / 864e5) : 0;
         return `<tr>
-        <td><span class="qt-id-badge">${esc(i.invId)}</span>${i.qtRef?`<br><small style="color:#94a3b8">from ${esc(i.qtRef)}</small>`:''}</td>
-        <td><strong>${esc(i.cname)}</strong><br><small>${esc(i.cphone)}</small></td>
-        <td><strong class="mono">₹${fmt(i.total)}</strong></td>
-        <td>₹${fmt(paid)}</td>
-        <td class="${balance>0?'balance-due':'balance-clear'}">₹${fmt(balance)}</td>
-        <td>${badge}<br><small>${i.date||'—'}</small></td>
-        <td class="action-btns">
+        <td data-label="Invoice ID"><span class="qt-id-badge">${esc(i.invId)}</span>${i.qtRef?`<br><small style="color:#94a3b8">from ${esc(i.qtRef)}</small>`:''}</td>
+        <td data-label="Customer"><strong>${esc(i.cname)}</strong><br><small>${esc(i.cphone)}</small></td>
+        <td data-label="Total"><strong class="mono">₹${fmt(i.total)}</strong></td>
+        <td data-label="Paid">₹${fmt(paid)}</td>
+        <td data-label="Balance" class="${balance>0?'balance-due':'balance-clear'}">₹${fmt(balance)}${late?`<br><small class="fu-chip due">${late} day${late>1?'s':''} overdue</small>`:''}</td>
+        <td data-label="Status">${badge}<br><small>${i.date||'—'}${i.dueDate?` · due ${esc(i.dueDate)}`:''}</small></td>
+        <td data-label="" class="action-btns">
+          ${balance>0?`<a href="${waLink(i.cphone, `Hello ${i.cname}, this is a gentle reminder from R.R Teen Set Solution. Invoice ${i.invId} has a balance of ₹${fmt(balance)}${i.dueDate?` (due on ${i.dueDate})`:''}. Kindly arrange the payment at your earliest convenience. Thank you!`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="Send payment reminder" aria-label="Send payment reminder to ${esc(i.cname)}" style="text-decoration:none">${ICONS.bell||ICONS.chat}</a>`:''}
           <button onclick="viewInvoice('${i.id}')" class="btn-icon" title="Preview" aria-label="Preview">${ICONS.eye}</button>
           <button onclick="editInvoice('${i.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
           <button onclick="openPaymentModal('${i.id}')" class="btn-icon" title="Record Payment" aria-label="Record Payment">${ICONS.coin}</button>
