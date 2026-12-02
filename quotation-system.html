@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=4">
+<link rel="stylesheet" href="/crm/theme.css?v=5">
 </head>
 <body>
 
@@ -216,6 +216,11 @@
           <div class="stat-card" data-requires="quotations"><div class="stat-label">FOLLOW-UPS DUE</div><div class="stat-value" id="dash-followup-count">—</div></div>
           <div class="stat-card"><div class="stat-label">WEBSITE CALL CLICKS (TOTAL)</div><div class="stat-value" id="dash-calls-total">—</div></div>
           <div class="stat-card"><div class="stat-label">CALL CLICKS (LAST 30 DAYS)</div><div class="stat-value green" id="dash-calls-30d">—</div></div>
+        </div>
+
+        <div class="type-breakdown today-card" style="margin-bottom:20px" data-requires="leads">
+          <div class="breakdown-title"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg> Today's follow-ups <span class="today-count" id="dash-today-count"></span></div>
+          <div id="dash-today-list">Loading...</div>
         </div>
 
         <div class="dash-charts" data-requires="quotations">
@@ -3624,6 +3629,21 @@ window.sendDueReminder = async (id) => {
   } catch(e) { reportError(e); }
 };
 
+window.snoozeLead = async id => {
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  try {
+    await updateDoc(doc(db,'leads',id), { followUpDate: d.toISOString().split('T')[0] });
+    invalidateCache('leads'); toast('Reminder moved to tomorrow.', 'success'); loadDashboard();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+window.doneLeadFollowUp = async (id, status) => {
+  const data = { followUpDate: '', updatedAt: serverTimestamp() };
+  if (status === 'New') data.status = 'Contacted';
+  try {
+    await updateDoc(doc(db,'leads',id), data);
+    invalidateCache('leads'); toast('Follow-up marked done.', 'success'); loadDashboard();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
 window.loadDashboard = async () => {
   const access = ROLE_READ_ACCESS[currentUserRole] || {};
 
@@ -3653,6 +3673,28 @@ window.loadDashboard = async () => {
         .filter(l => l.days >= 2)
         .sort((a,b) => b.days - a.days)
         .slice(0, 10);
+
+      // Today's follow-ups: leads whose own follow-up date has arrived (or passed).
+      const todayStr = new Date().toISOString().split('T')[0];
+      const todayList = openLeads.filter(l => l.followUpDate && l.followUpDate <= todayStr)
+        .sort((a,b) => a.followUpDate.localeCompare(b.followUpDate));
+      document.getElementById('dash-today-count').textContent = todayList.length ? todayList.length : '';
+      document.getElementById('dash-today-list').innerHTML = todayList.length === 0
+        ? '<div style="padding:16px;color:#64748b;font-size:13px">Nothing scheduled for today. Set a "Next follow-up date" on a lead and it will show up here.</div>'
+        : todayList.slice(0, 12).map((l,i) => {
+            const late = l.followUpDate < todayStr;
+            const msg = `Hello ${l.name}, this is R.R Teen Set Solution. We wanted to discuss your ${l.ptype||'requirement'}. Please let us know how you'd like to proceed. Thank you!`;
+            return `<div class="followup-row reveal-row" style="animation-delay:${i*40}ms">
+              <div><strong>${esc(l.name)}</strong> — ${esc(l.status||'New')} — ${esc(l.ptype||'—')}
+                <br><small><span class="fu-chip${late?' due':''}">${late?'Overdue · ':'Today · '}${esc(l.followUpDate)}</span>${l.expectedValue?` <span class="mono" style="color:#64748b">₹${fmt(l.expectedValue)}</span>`:''}</small></div>
+              <div class="action-btns">
+                <a href="tel:${esc(l.phone)}" class="btn-icon" title="Call" aria-label="Call ${esc(l.name)}" style="text-decoration:none">${ICONS.phone}</a>
+                <a href="${waLink(l.phone, msg)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(l.name)}">${ICONS.chat}</a>
+                <button class="btn-icon" title="Remind me tomorrow" aria-label="Snooze to tomorrow" onclick="snoozeLead('${l.id}')">${ICONS.refresh}</button>
+                <button class="btn-icon" title="Done — contacted" aria-label="Mark follow-up done" onclick="doneLeadFollowUp('${l.id}','${esc(l.status||'New')}')">${ICONS.check||'✓'}</button>
+              </div>
+            </div>`;
+          }).join('');
 
       animateCount('dash-stale-leads-count', staleLeads.length);
       document.getElementById('dash-stale-leads-count').closest('.stat-card').classList.toggle('stat-alert', staleLeads.length > 0);
@@ -3898,7 +3940,7 @@ function showDashboardSkeleton(access) {
     const el = document.getElementById(id);
     if (el && el.textContent === '—') el.innerHTML = '<span class="skel skel-num"></span>';
   });
-  if (access.leads)      document.getElementById('dash-stale-leads-list').innerHTML = skeletonRows(3);
+  if (access.leads)      { document.getElementById('dash-stale-leads-list').innerHTML = skeletonRows(3); document.getElementById('dash-today-list').innerHTML = skeletonRows(2); }
   if (access.quotations) { document.getElementById('dash-followup-list').innerHTML = skeletonRows(3); document.getElementById('dash-approval-list').innerHTML = skeletonRows(2); document.getElementById('dash-amc-list').innerHTML = skeletonRows(3); }
   if (access.invoices) { document.getElementById('dash-duesoon-list').innerHTML = skeletonRows(3); document.getElementById('dash-overdue-list').innerHTML = skeletonRows(3); }
   if (access.labour) document.getElementById('dash-missed-att-list').innerHTML = skeletonRows(2);

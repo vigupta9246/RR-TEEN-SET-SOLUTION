@@ -169,3 +169,9 @@ body{font-family:'Plus Jakarta Sans','IBM Plex Sans',system-ui,sans-serif;backgr
 .hist-summary b.r{color:var(--red)}
 .fu-chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg);color:#4a5468;font-family:'IBM Plex Mono',monospace}
 .fu-chip.due{background:#fdecea;color:var(--red)}
+
+/* ── Dashboard: today's follow-ups ───────────────────── */
+.today-card{border-left:4px solid var(--accent)}
+.today-count{display:inline-block;margin-left:8px;min-width:22px;text-align:center;font-size:12px;font-weight:800;background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px}
+.today-count:empty{display:none}
+.today-card .followup-row{gap:12px}
