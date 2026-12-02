@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=6">
+<link rel="stylesheet" href="/crm/theme.css?v=7">
 </head>
 <body>
 
@@ -1012,9 +1012,14 @@
             <div class="form-group" style="min-width:150px;margin-bottom:0"><input type="month" id="team-report-month" class="form-input"></div>
             <button class="btn btn-reset" onclick="exportTeamMonthlyReport()"><svg viewBox="0 0 24 24" class="ic"><line x1="12" y1="3" x2="12" y2="14"/><path d="M7 10l5 5 5-5"/><line x1="4" y1="19" x2="20" y2="19"/></svg> Export Team Monthly Report (CSV)</button>
           </div>
+          <div class="hist-summary" id="wages-summary"></div>
+          <div class="history-controls" style="margin-bottom:6px">
+            <div class="search-box"><input type="text" id="wages-search" class="search-input" placeholder="Search worker..." oninput="renderWageSummary()"></div>
+          </div>
+          <div class="pill-row" id="wages-pills" role="group" aria-label="Filter wages"></div>
           <div class="table-card">
             <div style="overflow-x:auto">
-            <table class="data-table">
+            <table class="data-table mobile-cards">
               <thead><tr><th>Name</th><th>Role</th><th>Total Earned</th><th>Total Paid</th><th>Balance Due</th><th>Actions</th></tr></thead>
               <tbody id="wages-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td><td></td><td></td><td></td></tr></tbody>
             </table>
@@ -3087,22 +3092,36 @@ window.exportTeamMonthlyReport = async () => {
   } catch(e) { reportError(e); toast('Error generating report: ' + e.message, 'error'); }
 };
 
+let wagesFilter = 'all';
+window.setWagesPill = k => { wagesFilter = k; renderWageSummary(); };
 window.renderWageSummary = async () => {
   const tbody = document.getElementById('wages-tbody');
   try {
     if (!allLabour.length) allLabour = await fetchCached('labour', 'labour');
-    const list = allLabour.filter(w => !w.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    let list = allLabour.filter(w => !w.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    const q = (document.getElementById('wages-search')?.value || '').trim().toLowerCase();
+    if (q) list = list.filter(w => (w.name||'').toLowerCase().includes(q) || (w.role||'').toLowerCase().includes(q));
+    // Summary + pills: money still to be paid is the number that matters, so 'Balance due' sorts biggest first.
+    const bal = w => (w.totalEarned||0) - (w.totalPaid||0);
+    const sumEarned = list.reduce((a,w)=>a+(w.totalEarned||0),0), sumPaid = list.reduce((a,w)=>a+(w.totalPaid||0),0);
+    const owed = list.filter(w => bal(w) > 0), owedTotal = owed.reduce((a,w)=>a+bal(w),0);
+    document.getElementById('wages-summary').innerHTML =
+      `<div><span>Total earned</span><b>₹${fmt(sumEarned)}</b></div><div><span>Total paid</span><b class="g">₹${fmt(sumPaid)}</b></div><div><span>To be paid</span><b class="r">₹${fmt(owedTotal)}</b></div>`;
+    document.getElementById('wages-pills').innerHTML = [['all','All',list.length],['due','Balance due',owed.length],['clear','Settled',list.length-owed.length]].map(([k,lab,n]) =>
+      `<button type="button" class="pill${wagesFilter===k?' on':''}" aria-pressed="${wagesFilter===k}" onclick="setWagesPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+    if (wagesFilter === 'due') list = owed.sort((a,b) => bal(b) - bal(a));
+    else if (wagesFilter === 'clear') list = list.filter(w => bal(w) <= 0);
     tbody.innerHTML = list.length === 0
       ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748b">No workers yet</td></tr>`
       : list.map(w => {
           const earned = w.totalEarned||0, paid = w.totalPaid||0, balance = earned - paid;
           return `<tr>
-            <td><strong>${esc(w.name)}</strong>${w.active===false?' <span class="badge-draft">Inactive</span>':''}</td>
-            <td>${esc(w.role||'—')}</td>
-            <td class="mono">₹${fmt(earned)}</td>
-            <td class="mono">₹${fmt(paid)}</td>
-            <td class="mono ${balance>0?'balance-due':'balance-clear'}">₹${fmt(Math.abs(balance))}${balance<0?' (advance)':''}</td>
-            <td class="action-btns">
+            <td data-label="Name"><strong>${esc(w.name)}</strong>${w.active===false?' <span class="badge-draft">Inactive</span>':''}</td>
+            <td data-label="Role">${esc(w.role||'—')}</td>
+            <td data-label="Total Earned" class="mono">₹${fmt(earned)}</td>
+            <td data-label="Total Paid" class="mono">₹${fmt(paid)}</td>
+            <td data-label="Balance Due" class="mono ${balance>0?'balance-due':'balance-clear'}">₹${fmt(Math.abs(balance))}${balance<0?' (advance)':''}</td>
+            <td data-label="" class="action-btns">
               <button onclick="openLabourPayModal('${w.id}')" class="btn-icon" title="Record Payment" aria-label="Record Payment">${ICONS.coin}</button>
               <button onclick="viewMonthlyAttendance('${w.id}')" class="btn-icon" title="Monthly Attendance Report" aria-label="Monthly Attendance Report"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></button>
               <button onclick="viewLabourHistory('${w.id}')" class="btn-icon" title="History" aria-label="History">${ICONS.eye}</button>
