@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=2">
-<link rel="stylesheet" href="/crm/theme.css?v=8">
+<link rel="stylesheet" href="/crm/theme.css?v=9">
 </head>
 <body>
 
@@ -635,7 +635,7 @@
           <div class="search-box">
             <input type="text" id="ticket-search-input" class="search-input" placeholder="Search by ticket ID, name, phone, subject..." oninput="handleTicketsSearchDebounced(this.value)">
           </div>
-          <select id="ticket-filter-status" class="form-select" style="padding:9px 12px;font-size:13px;max-width:150px" onchange="renderTickets(document.getElementById('ticket-search-input').value)">
+          <select id="ticket-filter-status" class="form-select" style="display:none" onchange="renderTickets(document.getElementById('ticket-search-input').value)">
             <option value="">All Status</option>
             <option>Open</option><option>In Progress</option><option>Resolved</option><option>Closed</option>
           </select>
@@ -653,9 +653,10 @@
           <div class="stat-card"><div class="stat-label">HIGH PRIORITY OPEN</div><div class="stat-value" id="tkt-stat-highprio" style="color:var(--red)">—</div></div>
         </div>
 
+        <div class="pill-row" id="tickets-pills" role="group" aria-label="Filter tickets"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
+          <table class="data-table mobile-cards">
             <thead><tr><th>Ticket ID</th><th>Customer</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Last Update</th><th>Actions</th></tr></thead>
             <tbody id="tickets-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:60%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td></tr></tbody>
           </table>
@@ -676,7 +677,7 @@
           <div class="search-box">
             <input type="text" id="testimonial-search-input" class="search-input" placeholder="Search by name, city, review text..." oninput="handleTestimonialsSearchDebounced(this.value)">
           </div>
-          <select id="testimonial-filter-status" class="form-select" style="padding:9px 12px;font-size:13px;max-width:150px" onchange="renderTestimonials(document.getElementById('testimonial-search-input').value)">
+          <select id="testimonial-filter-status" class="form-select" style="display:none" onchange="renderTestimonials(document.getElementById('testimonial-search-input').value)">
             <option value="">All Status</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
@@ -692,9 +693,10 @@
           <div class="stat-card"><div class="stat-label">AVG RATING (APPROVED)</div><div class="stat-value" id="tst-stat-avgrating">—</div></div>
         </div>
 
+        <div class="pill-row" id="testimonials-pills" role="group" aria-label="Filter reviews"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
+          <table class="data-table mobile-cards">
             <thead><tr><th>Name</th><th>City</th><th>Project</th><th>Rating</th><th>Review</th><th>Photo</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
             <tbody id="testimonials-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:60%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:80%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td></tr></tbody>
           </table>
@@ -5169,6 +5171,10 @@ window.renderTickets = (search='', keepPage=false) => {
   const prioFilter = document.getElementById('ticket-filter-priority')?.value;
   let list = allTickets;
   if (search) { const s=search.toLowerCase(); list=list.filter(t=>t.ticketId?.toLowerCase().includes(s)||t.customerName?.toLowerCase().includes(s)||t.customerPhone?.includes(s)||t.subject?.toLowerCase().includes(s)); }
+  const tc = { '': list.length, Open:0, 'In Progress':0, Resolved:0, Closed:0 };
+  list.forEach(t => { tc[t.status||'Open'] = (tc[t.status||'Open']||0) + 1; });
+  document.getElementById('tickets-pills').innerHTML = [['','All'],['Open','Open'],['In Progress','In Progress'],['Resolved','Resolved'],['Closed','Closed']].map(([k,lab]) =>
+    `<button type="button" class="pill${(statusFilter||'')===k?' on':''}" aria-pressed="${(statusFilter||'')===k}" onclick="pillPick('ticket-filter-status','${k}','renderTickets','ticket-search-input')">${lab}<i>${tc[k]||0}</i></button>`).join('');
   if (statusFilter) list = list.filter(t => t.status === statusFilter);
   if (prioFilter) list = list.filter(t => t.priority === prioFilter);
   const { pageItems, page, totalPages, total } = paginateList(list, 'tickets', keepPage);
@@ -5177,14 +5183,17 @@ window.renderTickets = (search='', keepPage=false) => {
     : pageItems.map(t => {
         const lastUpdate = t.updatedAt?.toDate ? t.updatedAt.toDate() : (t.createdAt?.toDate ? t.createdAt.toDate() : null);
         return `<tr>
-        <td><span class="qt-id-badge">${esc(t.ticketId)}</span></td>
-        <td><strong>${esc(t.customerName)}</strong><br><small>${esc(t.customerPhone)}</small></td>
-        <td>${esc(t.subject)}</td>
-        <td>${esc(t.category||'Other')}</td>
-        <td><span class="${TICKET_PRIO_BADGE[t.priority]||'badge-prio-medium'}">${esc(t.priority||'Medium')}</span></td>
-        <td><span class="${TICKET_STATUS_BADGE[t.status]||'badge-open'}">${esc(t.status||'Open')}</span></td>
-        <td>${lastUpdate ? lastUpdate.toLocaleDateString('en-IN') : '—'}</td>
-        <td class="action-btns"><button onclick="openTicketModal('${t.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">Open</button></td>
+        <td data-label="Ticket ID"><span class="qt-id-badge">${esc(t.ticketId)}</span></td>
+        <td data-label="Customer"><strong>${esc(t.customerName)}</strong><br><small>${esc(t.customerPhone)}</small></td>
+        <td data-label="Subject">${esc(t.subject)}</td>
+        <td data-label="Category">${esc(t.category||'Other')}</td>
+        <td data-label="Priority"><span class="${TICKET_PRIO_BADGE[t.priority]||'badge-prio-medium'}">${esc(t.priority||'Medium')}</span></td>
+        <td data-label="Status"><span class="${TICKET_STATUS_BADGE[t.status]||'badge-open'}">${esc(t.status||'Open')}</span></td>
+        <td data-label="Last Update">${lastUpdate ? lastUpdate.toLocaleDateString('en-IN') : '—'}</td>
+        <td data-label="" class="action-btns">
+          ${t.customerPhone ? `<a href="tel:${esc(t.customerPhone)}" class="btn-icon" title="Call" aria-label="Call ${esc(t.customerName)}" style="text-decoration:none">${ICONS.phone}</a>
+          <a href="${waLink(t.customerPhone, `Hello ${t.customerName}, this is R.R Teen Set Solution regarding your ticket ${t.ticketId} (${t.subject}).`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(t.customerName)}" style="text-decoration:none">${ICONS.chat}</a>` : ''}
+          <button onclick="openTicketModal('${t.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">Open</button></td>
         </tr>`;
       }).join('');
   renderPaginationControls('tickets-pagination', 'tickets', page, totalPages, total);
@@ -5323,6 +5332,10 @@ window.renderTestimonials = (search='', keepPage=false) => {
   const statusFilter = document.getElementById('testimonial-filter-status')?.value;
   let list = allTestimonials;
   if (search) { const s=search.toLowerCase(); list=list.filter(r=>r.name?.toLowerCase().includes(s)||r.city?.toLowerCase().includes(s)||r.text?.toLowerCase().includes(s)); }
+  const rc = { '': list.length, pending:0, approved:0, rejected:0 };
+  list.forEach(r => { rc[r.status||'pending'] = (rc[r.status||'pending']||0) + 1; });
+  document.getElementById('testimonials-pills').innerHTML = [['','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']].map(([k,lab]) =>
+    `<button type="button" class="pill${(statusFilter||'')===k?' on':''}" aria-pressed="${(statusFilter||'')===k}" onclick="pillPick('testimonial-filter-status','${k}','renderTestimonials','testimonial-search-input')">${lab}<i>${rc[k]||0}</i></button>`).join('');
   if (statusFilter) list = list.filter(r => (r.status||'pending') === statusFilter);
   const { pageItems, page, totalPages, total } = paginateList(list, 'testimonials', keepPage);
   tbody.innerHTML = pageItems.length === 0
@@ -5336,15 +5349,15 @@ window.renderTestimonials = (search='', keepPage=false) => {
           ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(r.photoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px" alt="Review photo"></a>`
           : '—';
         return `<tr>
-        <td><strong>${esc(r.name)}</strong>${r.phone ? '<br><small>'+esc(r.phone)+'</small>' : ''}</td>
-        <td>${esc(r.city||'—')}</td>
-        <td>${esc(r.projectType||'—')}</td>
-        <td style="color:#f5b301;white-space:nowrap">${stars}</td>
-        <td style="max-width:260px" title="${esc(r.text)}">${shortText}</td>
-        <td>${photoCell}</td>
-        <td><span class="${TST_STATUS_BADGE[st]||'badge-open'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td>
-        <td>${submitted}</td>
-        <td class="action-btns">
+        <td data-label="Name"><strong>${esc(r.name)}</strong>${r.phone ? '<br><small>'+esc(r.phone)+'</small>' : ''}</td>
+        <td data-label="City">${esc(r.city||'—')}</td>
+        <td data-label="Project">${esc(r.projectType||'—')}</td>
+        <td data-label="Rating" style="color:#f5b301;white-space:nowrap">${stars}</td>
+        <td data-label="Review" style="max-width:260px" title="${esc(r.text)}">${shortText}</td>
+        <td data-label="Photo">${photoCell}</td>
+        <td data-label="Status"><span class="${TST_STATUS_BADGE[st]||'badge-open'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td>
+        <td data-label="Submitted">${submitted}</td>
+        <td data-label="" class="action-btns">
           ${st !== 'approved' ? `<button onclick="approveTestimonial('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px;color:var(--green)">✓ Approve</button>` : ''}
           ${st !== 'rejected' ? `<button onclick="rejectTestimonial('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px;color:var(--red)">✕ Reject</button>` : ''}
           <button onclick="deleteTestimonialRecord('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">🗑</button>
@@ -5642,6 +5655,8 @@ window.loadQuotations = async () => {
   } catch(e) { reportError(e); showLoadError('history-tbody', 7, e); }
 };
 
+// Shared by the pill rows on Tickets / Testimonials: set the (hidden) status select, then re-render.
+window.pillPick = (selId, val, fn, searchId) => { document.getElementById(selId).value = val; window[fn](document.getElementById(searchId)?.value || ''); };
 let historyStatus = 'All';
 window.setHistoryStatus = st => { historyStatus = st; renderHistory(document.getElementById('search-input')?.value || ''); };
 window.renderHistory = (search='', keepPage=false) => {
