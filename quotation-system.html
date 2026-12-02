@@ -64,8 +64,8 @@
     });
   }
 </script>
-<link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=7">
+<link rel="stylesheet" href="/crm/crm.css?v=2">
+<link rel="stylesheet" href="/crm/theme.css?v=8">
 </head>
 <body>
 
@@ -593,10 +593,12 @@
           </div>
           <button class="btn-export" onclick="exportCustomersCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+        <div class="hist-summary" id="cust-summary"></div>
+        <div class="pill-row" id="cust-pills" role="group" aria-label="Filter customers"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Quotations</th><th>Total Value</th><th>Last Activity</th></tr></thead>
+          <table class="data-table mobile-cards">
+            <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Quotations</th><th>Total Value</th><th>Last Activity</th><th>Actions</th></tr></thead>
             <tbody id="customers-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr></tbody>
           </table>
           </div>
@@ -1353,6 +1355,19 @@
     <div id="lb-hist-content">Loading...</div>
     <div class="btn-row">
       <button class="btn btn-reset" onclick="closeLabourHistoryModal()"><svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg> Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER PROFILE -->
+<div id="customer-modal" onclick="if(event.target===this)closeCustomerProfile()">
+  <div class="labour-history-box" role="dialog" aria-modal="true" aria-labelledby="cm-name">
+    <div class="pay-modal-title" id="cm-name">Customer</div>
+    <div class="pay-modal-sub" id="cm-sub">—</div>
+    <div class="cm-actions" id="cm-actions"></div>
+    <div id="cm-content">Loading...</div>
+    <div class="btn-row">
+      <button class="btn btn-reset" onclick="closeCustomerProfile()"><svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg> Close</button>
     </div>
   </div>
 </div>
@@ -4958,37 +4973,104 @@ window.loadCustomers = async () => {
     // Skipped for Accounts role — they have no Firestore read access to
     // quotations, so their Customers view simply won't show quote totals.
     const canReadQuotes = (ROLE_READ_ACCESS[currentUserRole]||{}).quotations;
+    const canReadInvoices = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
     const [customers] = await Promise.all([
       fetchCached('customers', 'customers', 'lastActivity'),
-      canReadQuotes ? fetchCached('quotations', 'quotations').then(q => allQuotations = q) : Promise.resolve()
+      canReadQuotes ? fetchCached('quotations', 'quotations').then(q => allQuotations = q) : Promise.resolve(),
+      canReadInvoices ? fetchCached('invoices', 'invoices').then(i => allInvoices = i) : Promise.resolve()
     ]);
     allCustomers = customers;
     renderCustomers('');
   } catch(e) { reportError(e); showLoadError('customers-tbody', 6, e); }
 };
 
+const custPhone = x => (x || '').replace(/\D/g, '');
+const custStats = c => {
+  const ph = c.phone;
+  const quotes = allQuotations.filter(q => !q.deleted && custPhone(q.cphone) === ph);
+  const invs = allInvoices.filter(i => !i.deleted && custPhone(i.cphone) === ph);
+  const won = quotes.filter(q => !q.isDraft && q.dealStatus === 'Won').reduce((a,q) => a + (q.total||0), 0);
+  const due = invs.reduce((a,i) => a + Math.max(0, (i.total||0) - (i.amountPaid||0)), 0);
+  return { quotes, invs, won, due, value: quotes.reduce((a,q) => a + (q.total||0), 0) };
+};
+let custFilter = 'all';
+window.setCustPill = k => { custFilter = k; renderCustomers(document.getElementById('cust-search-input')?.value || ''); };
 window.renderCustomers = (search='', keepPage=false) => {
   const tbody = document.getElementById('customers-tbody');
   let list = allCustomers;
   if (search) { const s=search.toLowerCase(); list=list.filter(c=>c.name?.toLowerCase().includes(s)||c.phone?.includes(s)); }
+  // One pass for stats; pills/summary use the search-filtered list.
+  const st = new Map(list.map(c => [c.id, custStats(c)]));
+  const repeat = list.filter(c => st.get(c.id).quotes.length >= 2);
+  const owing = list.filter(c => st.get(c.id).due > 0);
+  const canInv = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
+  document.getElementById('cust-summary').innerHTML =
+    `<div><span>Customers</span><b>${list.length}</b></div><div><span>Repeat customers</span><b class="g">${repeat.length}</b></div>` +
+    (canInv ? `<div><span>Payment pending</span><b class="r">₹${fmt(owing.reduce((a,c)=>a+st.get(c.id).due,0))}</b></div>` : `<div><span>Total quoted</span><b>₹${fmt([...st.values()].reduce((a,x)=>a+x.value,0))}</b></div>`);
+  const pills = [['all','All',list.length],['repeat','Repeat',repeat.length]];
+  if (canInv) pills.push(['owing','Payment pending',owing.length]);
+  if (!pills.some(p => p[0] === custFilter)) custFilter = 'all';
+  document.getElementById('cust-pills').innerHTML = pills.map(([k,lab,n]) =>
+    `<button type="button" class="pill${custFilter===k?' on':''}" aria-pressed="${custFilter===k}" onclick="setCustPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+  if (custFilter === 'repeat') list = repeat;
+  else if (custFilter === 'owing') list = owing.sort((a,b) => st.get(b.id).due - st.get(a.id).due);
   const { pageItems, page, totalPages, total } = paginateList(list, 'customers', keepPage);
   tbody.innerHTML = pageItems.length === 0
-    ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748b">No customers yet — they'll be added here automatically as soon as a quotation is saved</td></tr>`
+    ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748b">No customers yet — they'll be added here automatically as soon as a quotation is saved</td></tr>`
     : pageItems.map(c=>{
-        const custQuotes = allQuotations.filter(q => !q.deleted && (q.cphone||'').replace(/\D/g,'') === c.phone);
-        const totalValue = custQuotes.reduce((sum,q)=>sum+(q.total||0),0);
+        const x = st.get(c.id);
         const lastDate = c.lastActivity?.toDate ? c.lastActivity.toDate().toLocaleDateString('en-IN') : '—';
         return `<tr>
-        <td><strong>${esc(c.name)}</strong></td>
-        <td>${esc(c.phone)}</td>
-        <td>${esc(c.addr||'—')}</td>
-        <td>${custQuotes.length || c.totalQuotations || 0}</td>
-        <td><strong class="mono">₹${fmt(totalValue)}</strong></td>
-        <td>${lastDate}</td>
+        <td data-label="Name"><a href="#" class="cust-link" onclick="openCustomerProfile('${c.id}');return false"><strong>${esc(c.name)}</strong></a>${x.due>0?`<br><small class="fu-chip due">₹${fmt(x.due)} due</small>`:''}</td>
+        <td data-label="Phone">${esc(c.phone)}</td>
+        <td data-label="Address">${esc(c.addr||'—')}</td>
+        <td data-label="Quotations">${x.quotes.length || c.totalQuotations || 0}</td>
+        <td data-label="Total Value"><strong class="mono">₹${fmt(x.value)}</strong></td>
+        <td data-label="Last Activity">${lastDate}</td>
+        <td data-label="" class="action-btns">
+          <button onclick="openCustomerProfile('${c.id}')" class="btn-icon" title="View profile" aria-label="View profile of ${esc(c.name)}">${ICONS.eye}</button>
+          <a href="tel:${esc(c.phone)}" class="btn-icon" title="Call" aria-label="Call ${esc(c.name)}" style="text-decoration:none">${ICONS.phone}</a>
+          <a href="${waLink(c.phone, `Hello ${c.name}, this is R.R Teen Set Solution.`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(c.name)}" style="text-decoration:none">${ICONS.chat}</a>
+        </td>
         </tr>`;
       }).join('');
   renderPaginationControls('customers-pagination', 'customers', page, totalPages, total);
 };
+window.openCustomerProfile = id => {
+  const c = allCustomers.find(x => x.id === id); if (!c) return;
+  const x = custStats(c);
+  document.getElementById('cm-name').textContent = c.name || 'Customer';
+  document.getElementById('cm-sub').textContent = `${c.phone}${c.addr ? ' · ' + c.addr : ''}`;
+  document.getElementById('cm-actions').innerHTML =
+    `<a class="btn btn-reset" href="tel:${esc(c.phone)}" style="text-decoration:none">${ICONS.phone} Call</a>
+     <a class="btn btn-reset" href="${waLink(c.phone, `Hello ${c.name}, this is R.R Teen Set Solution.`)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${ICONS.chat} WhatsApp</a>
+     <button class="btn btn-save" onclick="newQuotationForCustomer('${c.id}')">${ICONS.fileText} New quotation</button>`;
+  const canInv = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
+  const qHTML = x.quotes.length ? x.quotes.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15).map(q =>
+    `<div class="labour-hist-row"><span><strong>${esc(q.qtId)}</strong> · ${esc(q.ptype||'')} · ${esc(q.date||'')}<br><small style="color:#94a3b8">${q.isDraft?'Draft':esc(q.dealStatus||'Pending')}</small></span><strong class="mono">₹${fmt(q.total||0)}</strong></div>`).join('')
+    : '<div style="font-size:12.5px;color:#94a3b8">No quotations yet.</div>';
+  const iHTML = !canInv ? '' : `<div class="form-section-title" style="margin-top:16px">INVOICES</div>` + (x.invs.length ? x.invs.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15).map(i => {
+    const bal = Math.max(0, (i.total||0) - (i.amountPaid||0));
+    return `<div class="labour-hist-row"><span><strong>${esc(i.invId)}</strong> · ${esc(i.date||'')}<br><small style="color:${bal>0?'var(--red)':'var(--green)'}">${bal>0?'₹'+fmt(bal)+' due':'Paid'}</small></span><strong class="mono">₹${fmt(i.total||0)}</strong></div>`;
+  }).join('') : '<div style="font-size:12.5px;color:#94a3b8">No invoices yet.</div>');
+  document.getElementById('cm-content').innerHTML =
+    `<div class="hist-summary" style="margin:0 0 12px"><div><span>Quotations</span><b>${x.quotes.length}</b></div><div><span>Won value</span><b class="g">₹${fmt(x.won)}</b></div>${canInv?`<div><span>Due</span><b class="${x.due?'r':''}">₹${fmt(x.due)}</b></div>`:`<div><span>Quoted</span><b>₹${fmt(x.value)}</b></div>`}</div>
+     <div class="form-section-title" style="margin-top:4px">QUOTATIONS</div>${qHTML}${iHTML}`;
+  document.getElementById('customer-modal').style.display = 'flex';
+};
+window.closeCustomerProfile = () => { document.getElementById('customer-modal').style.display = 'none'; };
+window.newQuotationForCustomer = id => {
+  const c = allCustomers.find(x => x.id === id); if (!c) return;
+  closeCustomerProfile();
+  resetForm();
+  document.getElementById('f-cname').value = c.name || '';
+  document.getElementById('f-cphone').value = c.phone || '';
+  document.getElementById('f-cemail').value = c.email || '';
+  document.getElementById('f-caddr').value = c.addr || '';
+  showSection('create');
+  window.scrollTo(0, 0);
+};
+
 
 // ── SUPPORT TICKETS ────────────────────────────────────────────
 // Customers raise tickets from the public support.html page (no login

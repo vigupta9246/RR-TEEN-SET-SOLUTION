@@ -499,7 +499,7 @@ html.attendance-boot #attendance-screen{display:block!important}
 /* Reuses the same floating box chrome as #payment-modal for the wage-payment
    and worker-history popups, so it matches the rest of the app visually
    without duplicating the whole modal look-and-feel. */
-#labour-pay-modal,#labour-history-modal,#salary-slip-modal{display:none;position:fixed;inset:0;z-index:210;background:rgba(32,38,44,.6);align-items:center;justify-content:center;padding:20px}
+#labour-pay-modal,#labour-history-modal,#salary-slip-modal,#customer-modal{display:none;position:fixed;inset:0;z-index:210;background:rgba(32,38,44,.6);align-items:center;justify-content:center;padding:20px}
 .labour-history-box{background:#fff;border-radius:2px;width:100%;max-width:520px;max-height:82vh;overflow-y:auto;padding:28px;border-top:4px solid var(--orange);box-shadow:var(--shadow-lg)}
 .labour-hist-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bg);font-size:13px}
 .labour-hist-row:last-child{border-bottom:none}
