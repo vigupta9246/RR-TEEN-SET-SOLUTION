@@ -164,3 +164,8 @@ body{font-family:'Plus Jakarta Sans','IBM Plex Sans',system-ui,sans-serif;backgr
   .filter-row{width:100%}
   .filter-row .date-input{flex:1;min-width:0}
 }
+
+/* ── Leads ───────────────────────────────────────────── */
+.hist-summary b.r{color:var(--red)}
+.fu-chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg);color:#4a5468;font-family:'IBM Plex Mono',monospace}
+.fu-chip.due{background:#fdecea;color:var(--red)}
