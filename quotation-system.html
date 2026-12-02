@@ -64,8 +64,8 @@
     });
   }
 </script>
-<link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=3">
+<link rel="stylesheet" href="/crm/crm.css?v=2">
+<link rel="stylesheet" href="/crm/theme.css?v=9">
 </head>
 <body>
 
@@ -216,6 +216,11 @@
           <div class="stat-card" data-requires="quotations"><div class="stat-label">FOLLOW-UPS DUE</div><div class="stat-value" id="dash-followup-count">—</div></div>
           <div class="stat-card"><div class="stat-label">WEBSITE CALL CLICKS (TOTAL)</div><div class="stat-value" id="dash-calls-total">—</div></div>
           <div class="stat-card"><div class="stat-label">CALL CLICKS (LAST 30 DAYS)</div><div class="stat-value green" id="dash-calls-30d">—</div></div>
+        </div>
+
+        <div class="type-breakdown today-card" style="margin-bottom:20px" data-requires="leads">
+          <div class="breakdown-title"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg> Today's follow-ups <span class="today-count" id="dash-today-count"></span></div>
+          <div id="dash-today-list">Loading...</div>
         </div>
 
         <div class="dash-charts" data-requires="quotations">
@@ -495,6 +500,8 @@
                 <option>Website</option><option>WhatsApp</option><option>Phone Call</option><option>Referral</option><option>Walk-in</option><option>Other</option>
               </select>
             </div>
+            <div class="form-group"><label class="form-label" for="ld-followup">Next follow-up date</label><input type="date" id="ld-followup" class="form-input"></div>
+            <div class="form-group"><label class="form-label" for="ld-value">Expected deal value (₹)</label><input type="number" id="ld-value" class="form-input" inputmode="numeric" min="0" placeholder="e.g. 250000"></div>
             <div class="form-group span-2"><label class="form-label" for="ld-notes">Notes</label><input type="text" id="ld-notes" class="form-input"></div>
           </div>
           <div class="btn-row">
@@ -507,12 +514,15 @@
           <div class="search-box">
             <input type="text" id="lead-search-input" class="search-input" placeholder="Search by name, phone..." oninput="handleLeadsSearchDebounced(this.value)">
           </div>
-          <select id="lead-filter-status" class="form-select" style="padding:9px 12px;font-size:13px;max-width:160px" onchange="handleLeadsSearch(document.getElementById('lead-search-input').value)">
+          <select id="lead-filter-status" class="form-select" style="display:none" onchange="handleLeadsSearch(document.getElementById('lead-search-input').value)">
             <option value="">All Status</option>
             <option>New</option><option>Contacted</option><option>Site Visit</option><option>Quoted</option><option>Won</option><option>Lost</option>
           </select>
           <button class="btn-export" onclick="exportLeadsCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+
+        <div class="hist-summary" id="leads-summary"></div>
+        <div class="pill-row" id="leads-pills" role="group" aria-label="Filter leads"></div>
 
         <div class="bulk-bar" id="leads-bulk-bar">
           <div class="bulk-bar-count"><span id="leads-selected-count">0</span> lead(s) selected</div>
@@ -525,7 +535,7 @@
         <div class="table-card">
           <div style="overflow-x:auto">
           <table class="data-table mobile-cards">
-            <thead><tr><th style="width:34px"><input type="checkbox" id="leads-select-all" onchange="toggleAllLeadsSelect(this.checked)"></th><th>Name</th><th>Phone / Area</th><th>Project</th><th>Source</th><th>Age</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th style="width:34px"><input type="checkbox" id="leads-select-all" onchange="toggleAllLeadsSelect(this.checked)"></th><th>Name</th><th>Phone / Area</th><th>Project</th><th>Source</th><th>Age</th><th>Follow-up</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="leads-tbody"><tr><td></td><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td></td><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td></td><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr></tbody>
           </table>
           </div>
@@ -583,10 +593,12 @@
           </div>
           <button class="btn-export" onclick="exportCustomersCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+        <div class="hist-summary" id="cust-summary"></div>
+        <div class="pill-row" id="cust-pills" role="group" aria-label="Filter customers"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
-            <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Quotations</th><th>Total Value</th><th>Last Activity</th></tr></thead>
+          <table class="data-table mobile-cards">
+            <thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Quotations</th><th>Total Value</th><th>Last Activity</th><th>Actions</th></tr></thead>
             <tbody id="customers-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td></td><td></td></tr></tbody>
           </table>
           </div>
@@ -623,7 +635,7 @@
           <div class="search-box">
             <input type="text" id="ticket-search-input" class="search-input" placeholder="Search by ticket ID, name, phone, subject..." oninput="handleTicketsSearchDebounced(this.value)">
           </div>
-          <select id="ticket-filter-status" class="form-select" style="padding:9px 12px;font-size:13px;max-width:150px" onchange="renderTickets(document.getElementById('ticket-search-input').value)">
+          <select id="ticket-filter-status" class="form-select" style="display:none" onchange="renderTickets(document.getElementById('ticket-search-input').value)">
             <option value="">All Status</option>
             <option>Open</option><option>In Progress</option><option>Resolved</option><option>Closed</option>
           </select>
@@ -641,9 +653,10 @@
           <div class="stat-card"><div class="stat-label">HIGH PRIORITY OPEN</div><div class="stat-value" id="tkt-stat-highprio" style="color:var(--red)">—</div></div>
         </div>
 
+        <div class="pill-row" id="tickets-pills" role="group" aria-label="Filter tickets"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
+          <table class="data-table mobile-cards">
             <thead><tr><th>Ticket ID</th><th>Customer</th><th>Subject</th><th>Category</th><th>Priority</th><th>Status</th><th>Last Update</th><th>Actions</th></tr></thead>
             <tbody id="tickets-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:60%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td></tr></tbody>
           </table>
@@ -664,7 +677,7 @@
           <div class="search-box">
             <input type="text" id="testimonial-search-input" class="search-input" placeholder="Search by name, city, review text..." oninput="handleTestimonialsSearchDebounced(this.value)">
           </div>
-          <select id="testimonial-filter-status" class="form-select" style="padding:9px 12px;font-size:13px;max-width:150px" onchange="renderTestimonials(document.getElementById('testimonial-search-input').value)">
+          <select id="testimonial-filter-status" class="form-select" style="display:none" onchange="renderTestimonials(document.getElementById('testimonial-search-input').value)">
             <option value="">All Status</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
@@ -680,9 +693,10 @@
           <div class="stat-card"><div class="stat-label">AVG RATING (APPROVED)</div><div class="stat-value" id="tst-stat-avgrating">—</div></div>
         </div>
 
+        <div class="pill-row" id="testimonials-pills" role="group" aria-label="Filter reviews"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-          <table class="data-table">
+          <table class="data-table mobile-cards">
             <thead><tr><th>Name</th><th>City</th><th>Project</th><th>Rating</th><th>Review</th><th>Photo</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
             <tbody id="testimonials-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:50%"></span></td><td><span class="skel skel-line" style="width:60%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:80%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td><span class="skel skel-line" style="width:30%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td></tr></tbody>
           </table>
@@ -888,7 +902,7 @@
           </div>
           <div class="filter-row">
             <label style="font-size:13px;font-weight:700;color:var(--muted)">Status:</label>
-            <select id="inv-filter-status" class="form-select" style="padding:9px 12px;font-size:13px" onchange="handleInvoicesSearch(document.getElementById('inv-search-input').value)">
+            <select id="inv-filter-status" class="form-select" style="display:none" onchange="handleInvoicesSearch(document.getElementById('inv-search-input').value)">
               <option value="">All</option>
               <option value="unpaid">Unpaid</option>
               <option value="partial">Partial</option>
@@ -897,9 +911,10 @@
           </div>
           <button class="btn-export" onclick="exportInvoicesCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+        <div class="pill-row" id="inv-pills" role="group" aria-label="Filter invoices"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-            <table class="data-table">
+            <table class="data-table mobile-cards">
               <thead><tr>
                 <th>Invoice ID</th><th>Customer</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th>
               </tr></thead>
@@ -1001,9 +1016,14 @@
             <div class="form-group" style="min-width:150px;margin-bottom:0"><input type="month" id="team-report-month" class="form-input"></div>
             <button class="btn btn-reset" onclick="exportTeamMonthlyReport()"><svg viewBox="0 0 24 24" class="ic"><line x1="12" y1="3" x2="12" y2="14"/><path d="M7 10l5 5 5-5"/><line x1="4" y1="19" x2="20" y2="19"/></svg> Export Team Monthly Report (CSV)</button>
           </div>
+          <div class="hist-summary" id="wages-summary"></div>
+          <div class="history-controls" style="margin-bottom:6px">
+            <div class="search-box"><input type="text" id="wages-search" class="search-input" placeholder="Search worker..." oninput="renderWageSummary()"></div>
+          </div>
+          <div class="pill-row" id="wages-pills" role="group" aria-label="Filter wages"></div>
           <div class="table-card">
             <div style="overflow-x:auto">
-            <table class="data-table">
+            <table class="data-table mobile-cards">
               <thead><tr><th>Name</th><th>Role</th><th>Total Earned</th><th>Total Paid</th><th>Balance Due</th><th>Actions</th></tr></thead>
               <tbody id="wages-tbody"><tr><td><span class="skel skel-line" style="width:70%"></span></td><td><span class="skel skel-line" style="width:40%"></span></td><td></td><td></td><td></td><td></td></tr></tbody>
             </table>
@@ -1337,6 +1357,19 @@
     <div id="lb-hist-content">Loading...</div>
     <div class="btn-row">
       <button class="btn btn-reset" onclick="closeLabourHistoryModal()"><svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg> Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER PROFILE -->
+<div id="customer-modal" onclick="if(event.target===this)closeCustomerProfile()">
+  <div class="labour-history-box" role="dialog" aria-modal="true" aria-labelledby="cm-name">
+    <div class="pay-modal-title" id="cm-name">Customer</div>
+    <div class="pay-modal-sub" id="cm-sub">—</div>
+    <div class="cm-actions" id="cm-actions"></div>
+    <div id="cm-content">Loading...</div>
+    <div class="btn-row">
+      <button class="btn btn-reset" onclick="closeCustomerProfile()"><svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg> Close</button>
     </div>
   </div>
 </div>
@@ -3076,22 +3109,36 @@ window.exportTeamMonthlyReport = async () => {
   } catch(e) { reportError(e); toast('Error generating report: ' + e.message, 'error'); }
 };
 
+let wagesFilter = 'all';
+window.setWagesPill = k => { wagesFilter = k; renderWageSummary(); };
 window.renderWageSummary = async () => {
   const tbody = document.getElementById('wages-tbody');
   try {
     if (!allLabour.length) allLabour = await fetchCached('labour', 'labour');
-    const list = allLabour.filter(w => !w.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    let list = allLabour.filter(w => !w.deleted).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+    const q = (document.getElementById('wages-search')?.value || '').trim().toLowerCase();
+    if (q) list = list.filter(w => (w.name||'').toLowerCase().includes(q) || (w.role||'').toLowerCase().includes(q));
+    // Summary + pills: money still to be paid is the number that matters, so 'Balance due' sorts biggest first.
+    const bal = w => (w.totalEarned||0) - (w.totalPaid||0);
+    const sumEarned = list.reduce((a,w)=>a+(w.totalEarned||0),0), sumPaid = list.reduce((a,w)=>a+(w.totalPaid||0),0);
+    const owed = list.filter(w => bal(w) > 0), owedTotal = owed.reduce((a,w)=>a+bal(w),0);
+    document.getElementById('wages-summary').innerHTML =
+      `<div><span>Total earned</span><b>₹${fmt(sumEarned)}</b></div><div><span>Total paid</span><b class="g">₹${fmt(sumPaid)}</b></div><div><span>To be paid</span><b class="r">₹${fmt(owedTotal)}</b></div>`;
+    document.getElementById('wages-pills').innerHTML = [['all','All',list.length],['due','Balance due',owed.length],['clear','Settled',list.length-owed.length]].map(([k,lab,n]) =>
+      `<button type="button" class="pill${wagesFilter===k?' on':''}" aria-pressed="${wagesFilter===k}" onclick="setWagesPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+    if (wagesFilter === 'due') list = owed.sort((a,b) => bal(b) - bal(a));
+    else if (wagesFilter === 'clear') list = list.filter(w => bal(w) <= 0);
     tbody.innerHTML = list.length === 0
       ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748b">No workers yet</td></tr>`
       : list.map(w => {
           const earned = w.totalEarned||0, paid = w.totalPaid||0, balance = earned - paid;
           return `<tr>
-            <td><strong>${esc(w.name)}</strong>${w.active===false?' <span class="badge-draft">Inactive</span>':''}</td>
-            <td>${esc(w.role||'—')}</td>
-            <td class="mono">₹${fmt(earned)}</td>
-            <td class="mono">₹${fmt(paid)}</td>
-            <td class="mono ${balance>0?'balance-due':'balance-clear'}">₹${fmt(Math.abs(balance))}${balance<0?' (advance)':''}</td>
-            <td class="action-btns">
+            <td data-label="Name"><strong>${esc(w.name)}</strong>${w.active===false?' <span class="badge-draft">Inactive</span>':''}</td>
+            <td data-label="Role">${esc(w.role||'—')}</td>
+            <td data-label="Total Earned" class="mono">₹${fmt(earned)}</td>
+            <td data-label="Total Paid" class="mono">₹${fmt(paid)}</td>
+            <td data-label="Balance Due" class="mono ${balance>0?'balance-due':'balance-clear'}">₹${fmt(Math.abs(balance))}${balance<0?' (advance)':''}</td>
+            <td data-label="" class="action-btns">
               <button onclick="openLabourPayModal('${w.id}')" class="btn-icon" title="Record Payment" aria-label="Record Payment">${ICONS.coin}</button>
               <button onclick="viewMonthlyAttendance('${w.id}')" class="btn-icon" title="Monthly Attendance Report" aria-label="Monthly Attendance Report"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></button>
               <button onclick="viewLabourHistory('${w.id}')" class="btn-icon" title="History" aria-label="History">${ICONS.eye}</button>
@@ -3619,6 +3666,21 @@ window.sendDueReminder = async (id) => {
   } catch(e) { reportError(e); }
 };
 
+window.snoozeLead = async id => {
+  const d = new Date(); d.setDate(d.getDate() + 1);
+  try {
+    await updateDoc(doc(db,'leads',id), { followUpDate: d.toISOString().split('T')[0] });
+    invalidateCache('leads'); toast('Reminder moved to tomorrow.', 'success'); loadDashboard();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+window.doneLeadFollowUp = async (id, status) => {
+  const data = { followUpDate: '', updatedAt: serverTimestamp() };
+  if (status === 'New') data.status = 'Contacted';
+  try {
+    await updateDoc(doc(db,'leads',id), data);
+    invalidateCache('leads'); toast('Follow-up marked done.', 'success'); loadDashboard();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
 window.loadDashboard = async () => {
   const access = ROLE_READ_ACCESS[currentUserRole] || {};
 
@@ -3648,6 +3710,28 @@ window.loadDashboard = async () => {
         .filter(l => l.days >= 2)
         .sort((a,b) => b.days - a.days)
         .slice(0, 10);
+
+      // Today's follow-ups: leads whose own follow-up date has arrived (or passed).
+      const todayStr = new Date().toISOString().split('T')[0];
+      const todayList = openLeads.filter(l => l.followUpDate && l.followUpDate <= todayStr)
+        .sort((a,b) => a.followUpDate.localeCompare(b.followUpDate));
+      document.getElementById('dash-today-count').textContent = todayList.length ? todayList.length : '';
+      document.getElementById('dash-today-list').innerHTML = todayList.length === 0
+        ? '<div style="padding:16px;color:#64748b;font-size:13px">Nothing scheduled for today. Set a "Next follow-up date" on a lead and it will show up here.</div>'
+        : todayList.slice(0, 12).map((l,i) => {
+            const late = l.followUpDate < todayStr;
+            const msg = `Hello ${l.name}, this is R.R Teen Set Solution. We wanted to discuss your ${l.ptype||'requirement'}. Please let us know how you'd like to proceed. Thank you!`;
+            return `<div class="followup-row reveal-row" style="animation-delay:${i*40}ms">
+              <div><strong>${esc(l.name)}</strong> — ${esc(l.status||'New')} — ${esc(l.ptype||'—')}
+                <br><small><span class="fu-chip${late?' due':''}">${late?'Overdue · ':'Today · '}${esc(l.followUpDate)}</span>${l.expectedValue?` <span class="mono" style="color:#64748b">₹${fmt(l.expectedValue)}</span>`:''}</small></div>
+              <div class="action-btns">
+                <a href="tel:${esc(l.phone)}" class="btn-icon" title="Call" aria-label="Call ${esc(l.name)}" style="text-decoration:none">${ICONS.phone}</a>
+                <a href="${waLink(l.phone, msg)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(l.name)}">${ICONS.chat}</a>
+                <button class="btn-icon" title="Remind me tomorrow" aria-label="Snooze to tomorrow" onclick="snoozeLead('${l.id}')">${ICONS.refresh}</button>
+                <button class="btn-icon" title="Done — contacted" aria-label="Mark follow-up done" onclick="doneLeadFollowUp('${l.id}','${esc(l.status||'New')}')">${ICONS.check||'✓'}</button>
+              </div>
+            </div>`;
+          }).join('');
 
       animateCount('dash-stale-leads-count', staleLeads.length);
       document.getElementById('dash-stale-leads-count').closest('.stat-card').classList.toggle('stat-alert', staleLeads.length > 0);
@@ -3893,7 +3977,7 @@ function showDashboardSkeleton(access) {
     const el = document.getElementById(id);
     if (el && el.textContent === '—') el.innerHTML = '<span class="skel skel-num"></span>';
   });
-  if (access.leads)      document.getElementById('dash-stale-leads-list').innerHTML = skeletonRows(3);
+  if (access.leads)      { document.getElementById('dash-stale-leads-list').innerHTML = skeletonRows(3); document.getElementById('dash-today-list').innerHTML = skeletonRows(2); }
   if (access.quotations) { document.getElementById('dash-followup-list').innerHTML = skeletonRows(3); document.getElementById('dash-approval-list').innerHTML = skeletonRows(2); document.getElementById('dash-amc-list').innerHTML = skeletonRows(3); }
   if (access.invoices) { document.getElementById('dash-duesoon-list').innerHTML = skeletonRows(3); document.getElementById('dash-overdue-list').innerHTML = skeletonRows(3); }
   if (access.labour) document.getElementById('dash-missed-att-list').innerHTML = skeletonRows(2);
@@ -4491,8 +4575,14 @@ window.saveLead = async (btn) => {
   const data = {
     name, phone: phoneDigits, email: g('ld-email'), addr: g('ld-addr'),
     ptype: g('ld-ptype'), source: g('ld-source'), notes: g('ld-notes'),
+    followUpDate: g('ld-followup') || '', expectedValue: Math.max(0, Number(g('ld-value')) || 0),
     updatedAt: serverTimestamp()
   };
+  // Same number already in the CRM? Ask before creating a second lead for the same person.
+  if (!editingLeadId) {
+    const dup = allLeads.find(l => !l.deleted && (l.phone||'').replace(/\D/g,'') === phoneDigits);
+    if (dup && !(await confirmDialog(`A lead with this number already exists: ${dup.name} (${dup.status||'New'}). Save a new lead anyway?`, { title: 'Duplicate number', confirmText: 'Save anyway' }))) return;
+  }
   setBtnLoading(btn, true, 'Saving...');
   try {
     if (editingLeadId) {
@@ -4509,7 +4599,7 @@ window.saveLead = async (btn) => {
 };
 
 window.resetLeadForm = () => {
-  ['ld-name','ld-phone','ld-email','ld-addr','ld-notes'].forEach(id=>document.getElementById(id).value='');
+  ['ld-name','ld-phone','ld-email','ld-addr','ld-notes','ld-followup','ld-value'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('ld-ptype').selectedIndex = 0;
   document.getElementById('ld-source').selectedIndex = 0;
   editingLeadId = null;
@@ -4537,15 +4627,34 @@ window.loadLeads = async () => {
   } catch(e) { reportError(e); showLoadError('leads-tbody', 8, e); }
 };
 
+let leadsDueOnly = false;
+window.setLeadPill = st => {
+  leadsDueOnly = st === 'Due';
+  document.getElementById('lead-filter-status').value = (st === 'All' || st === 'Due') ? '' : st;
+  renderLeads(document.getElementById('lead-search-input')?.value || '');
+};
 window.renderLeads = (search='', keepPage=false) => {
   const tbody = document.getElementById('leads-tbody');
   const statusFilter = document.getElementById('lead-filter-status')?.value;
   let list = allLeads.filter(l => !l.deleted);
   if (search) { const s=search.toLowerCase(); list=list.filter(l=>l.name?.toLowerCase().includes(s)||l.phone?.includes(s)); }
+  // Summary + pills are built from the search-filtered list; the pill then narrows it.
+  const todayStr = new Date().toISOString().split('T')[0];
+  const isOpenL = l => !['Won','Lost'].includes(l.status);
+  const isDue = l => isOpenL(l) && l.followUpDate && l.followUpDate <= todayStr;
+  const lc = { All: list.length, Due: 0, New:0, Contacted:0, 'Site Visit':0, Quoted:0, Won:0, Lost:0 };
+  let pipeline = 0;
+  list.forEach(l => { lc[l.status||'New'] = (lc[l.status||'New']||0) + 1; if (isDue(l)) lc.Due++; if (isOpenL(l)) pipeline += l.expectedValue||0; });
+  const sel = statusFilter || (leadsDueOnly ? 'Due' : 'All');
+  document.getElementById('leads-summary').innerHTML =
+    `<div><span>Open leads</span><b>${list.filter(isOpenL).length}</b></div><div><span>Follow-up due</span><b class="${lc.Due?'r':''}">${lc.Due}</b></div><div><span>Pipeline value</span><b>₹${fmt(pipeline)}</b></div>`;
+  document.getElementById('leads-pills').innerHTML = ['All','Due','New','Contacted','Site Visit','Quoted','Won','Lost'].map(st =>
+    `<button type="button" class="pill${sel===st?' on':''}" aria-pressed="${sel===st}" onclick="setLeadPill('${st}')">${st==='Due'?'Follow-up due':st}<i>${lc[st]||0}</i></button>`).join('');
   if (statusFilter) list = list.filter(l => l.status === statusFilter);
+  else if (leadsDueOnly) list = list.filter(isDue);
   const { pageItems, page, totalPages, total } = paginateList(list, 'leads', keepPage);
   tbody.innerHTML = pageItems.length === 0
-    ? `<tr><td colspan="8" style="text-align:center;padding:32px;color:#64748b">No leads found</td></tr>`
+    ? `<tr><td colspan="9" style="text-align:center;padding:32px;color:#64748b">No leads found</td></tr>`
     : pageItems.map(l=>{
         const isOpen = !['Won','Lost'].includes(l.status);
         const age = daysSince(l.updatedAt || l.createdAt);
@@ -4558,12 +4667,14 @@ window.renderLeads = (search='', keepPage=false) => {
         <td data-label="Project">${esc(l.ptype||'—')}</td>
         <td data-label="Source">${esc(l.source||'—')}</td>
         <td data-label="Age"><span class="mono ${ageClass}">${age}d</span></td>
+        <td data-label="Follow-up">${l.followUpDate ? `<span class="fu-chip${isDue(l)?' due':''}">${esc(l.followUpDate)}</span>` : '<span style="color:#98a1b3">—</span>'}${l.expectedValue?`<br><small class="mono">₹${fmt(l.expectedValue)}</small>`:''}</td>
         <td data-label="Status">
           <select onchange="updateLeadStatus('${l.id}',this.value)" class="form-select" style="padding:4px 8px;font-size:12px">
             ${['New','Contacted','Site Visit','Quoted','Won','Lost'].map(s=>`<option ${l.status===s?'selected':''}>${s}</option>`).join('')}
           </select>
         </td>
         <td data-label="Actions" class="action-btns">
+          ${l.phone ? `<a href="tel:${esc(l.phone)}" class="btn-icon" title="Call" aria-label="Call ${esc(l.name)}" style="text-decoration:none">${ICONS.phone}</a>` : ''}
           ${followUpBtn}
           <button onclick="convertLeadToQuotation('${l.id}')" class="btn-icon" title="Convert to Quotation" aria-label="Convert to Quotation">${ICONS.fileText}</button>
           <button onclick="editLead('${l.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
@@ -4791,6 +4902,8 @@ window.editLead = id => {
   if (l.ptype) document.getElementById('ld-ptype').value = l.ptype;
   if (l.source) document.getElementById('ld-source').value = l.source;
   document.getElementById('ld-notes').value = l.notes||'';
+  document.getElementById('ld-followup').value = l.followUpDate||'';
+  document.getElementById('ld-value').value = l.expectedValue||'';
   showSection('leads');
   window.scrollTo(0,0);
 };
@@ -4862,37 +4975,104 @@ window.loadCustomers = async () => {
     // Skipped for Accounts role — they have no Firestore read access to
     // quotations, so their Customers view simply won't show quote totals.
     const canReadQuotes = (ROLE_READ_ACCESS[currentUserRole]||{}).quotations;
+    const canReadInvoices = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
     const [customers] = await Promise.all([
       fetchCached('customers', 'customers', 'lastActivity'),
-      canReadQuotes ? fetchCached('quotations', 'quotations').then(q => allQuotations = q) : Promise.resolve()
+      canReadQuotes ? fetchCached('quotations', 'quotations').then(q => allQuotations = q) : Promise.resolve(),
+      canReadInvoices ? fetchCached('invoices', 'invoices').then(i => allInvoices = i) : Promise.resolve()
     ]);
     allCustomers = customers;
     renderCustomers('');
   } catch(e) { reportError(e); showLoadError('customers-tbody', 6, e); }
 };
 
+const custPhone = x => (x || '').replace(/\D/g, '');
+const custStats = c => {
+  const ph = c.phone;
+  const quotes = allQuotations.filter(q => !q.deleted && custPhone(q.cphone) === ph);
+  const invs = allInvoices.filter(i => !i.deleted && custPhone(i.cphone) === ph);
+  const won = quotes.filter(q => !q.isDraft && q.dealStatus === 'Won').reduce((a,q) => a + (q.total||0), 0);
+  const due = invs.reduce((a,i) => a + Math.max(0, (i.total||0) - (i.amountPaid||0)), 0);
+  return { quotes, invs, won, due, value: quotes.reduce((a,q) => a + (q.total||0), 0) };
+};
+let custFilter = 'all';
+window.setCustPill = k => { custFilter = k; renderCustomers(document.getElementById('cust-search-input')?.value || ''); };
 window.renderCustomers = (search='', keepPage=false) => {
   const tbody = document.getElementById('customers-tbody');
   let list = allCustomers;
   if (search) { const s=search.toLowerCase(); list=list.filter(c=>c.name?.toLowerCase().includes(s)||c.phone?.includes(s)); }
+  // One pass for stats; pills/summary use the search-filtered list.
+  const st = new Map(list.map(c => [c.id, custStats(c)]));
+  const repeat = list.filter(c => st.get(c.id).quotes.length >= 2);
+  const owing = list.filter(c => st.get(c.id).due > 0);
+  const canInv = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
+  document.getElementById('cust-summary').innerHTML =
+    `<div><span>Customers</span><b>${list.length}</b></div><div><span>Repeat customers</span><b class="g">${repeat.length}</b></div>` +
+    (canInv ? `<div><span>Payment pending</span><b class="r">₹${fmt(owing.reduce((a,c)=>a+st.get(c.id).due,0))}</b></div>` : `<div><span>Total quoted</span><b>₹${fmt([...st.values()].reduce((a,x)=>a+x.value,0))}</b></div>`);
+  const pills = [['all','All',list.length],['repeat','Repeat',repeat.length]];
+  if (canInv) pills.push(['owing','Payment pending',owing.length]);
+  if (!pills.some(p => p[0] === custFilter)) custFilter = 'all';
+  document.getElementById('cust-pills').innerHTML = pills.map(([k,lab,n]) =>
+    `<button type="button" class="pill${custFilter===k?' on':''}" aria-pressed="${custFilter===k}" onclick="setCustPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+  if (custFilter === 'repeat') list = repeat;
+  else if (custFilter === 'owing') list = owing.sort((a,b) => st.get(b.id).due - st.get(a.id).due);
   const { pageItems, page, totalPages, total } = paginateList(list, 'customers', keepPage);
   tbody.innerHTML = pageItems.length === 0
-    ? `<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748b">No customers yet — they'll be added here automatically as soon as a quotation is saved</td></tr>`
+    ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748b">No customers yet — they'll be added here automatically as soon as a quotation is saved</td></tr>`
     : pageItems.map(c=>{
-        const custQuotes = allQuotations.filter(q => !q.deleted && (q.cphone||'').replace(/\D/g,'') === c.phone);
-        const totalValue = custQuotes.reduce((sum,q)=>sum+(q.total||0),0);
+        const x = st.get(c.id);
         const lastDate = c.lastActivity?.toDate ? c.lastActivity.toDate().toLocaleDateString('en-IN') : '—';
         return `<tr>
-        <td><strong>${esc(c.name)}</strong></td>
-        <td>${esc(c.phone)}</td>
-        <td>${esc(c.addr||'—')}</td>
-        <td>${custQuotes.length || c.totalQuotations || 0}</td>
-        <td><strong class="mono">₹${fmt(totalValue)}</strong></td>
-        <td>${lastDate}</td>
+        <td data-label="Name"><a href="#" class="cust-link" onclick="openCustomerProfile('${c.id}');return false"><strong>${esc(c.name)}</strong></a>${x.due>0?`<br><small class="fu-chip due">₹${fmt(x.due)} due</small>`:''}</td>
+        <td data-label="Phone">${esc(c.phone)}</td>
+        <td data-label="Address">${esc(c.addr||'—')}</td>
+        <td data-label="Quotations">${x.quotes.length || c.totalQuotations || 0}</td>
+        <td data-label="Total Value"><strong class="mono">₹${fmt(x.value)}</strong></td>
+        <td data-label="Last Activity">${lastDate}</td>
+        <td data-label="" class="action-btns">
+          <button onclick="openCustomerProfile('${c.id}')" class="btn-icon" title="View profile" aria-label="View profile of ${esc(c.name)}">${ICONS.eye}</button>
+          <a href="tel:${esc(c.phone)}" class="btn-icon" title="Call" aria-label="Call ${esc(c.name)}" style="text-decoration:none">${ICONS.phone}</a>
+          <a href="${waLink(c.phone, `Hello ${c.name}, this is R.R Teen Set Solution.`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(c.name)}" style="text-decoration:none">${ICONS.chat}</a>
+        </td>
         </tr>`;
       }).join('');
   renderPaginationControls('customers-pagination', 'customers', page, totalPages, total);
 };
+window.openCustomerProfile = id => {
+  const c = allCustomers.find(x => x.id === id); if (!c) return;
+  const x = custStats(c);
+  document.getElementById('cm-name').textContent = c.name || 'Customer';
+  document.getElementById('cm-sub').textContent = `${c.phone}${c.addr ? ' · ' + c.addr : ''}`;
+  document.getElementById('cm-actions').innerHTML =
+    `<a class="btn btn-reset" href="tel:${esc(c.phone)}" style="text-decoration:none">${ICONS.phone} Call</a>
+     <a class="btn btn-reset" href="${waLink(c.phone, `Hello ${c.name}, this is R.R Teen Set Solution.`)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${ICONS.chat} WhatsApp</a>
+     <button class="btn btn-save" onclick="newQuotationForCustomer('${c.id}')">${ICONS.fileText} New quotation</button>`;
+  const canInv = (ROLE_READ_ACCESS[currentUserRole]||{}).invoices;
+  const qHTML = x.quotes.length ? x.quotes.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15).map(q =>
+    `<div class="labour-hist-row"><span><strong>${esc(q.qtId)}</strong> · ${esc(q.ptype||'')} · ${esc(q.date||'')}<br><small style="color:#94a3b8">${q.isDraft?'Draft':esc(q.dealStatus||'Pending')}</small></span><strong class="mono">₹${fmt(q.total||0)}</strong></div>`).join('')
+    : '<div style="font-size:12.5px;color:#94a3b8">No quotations yet.</div>';
+  const iHTML = !canInv ? '' : `<div class="form-section-title" style="margin-top:16px">INVOICES</div>` + (x.invs.length ? x.invs.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15).map(i => {
+    const bal = Math.max(0, (i.total||0) - (i.amountPaid||0));
+    return `<div class="labour-hist-row"><span><strong>${esc(i.invId)}</strong> · ${esc(i.date||'')}<br><small style="color:${bal>0?'var(--red)':'var(--green)'}">${bal>0?'₹'+fmt(bal)+' due':'Paid'}</small></span><strong class="mono">₹${fmt(i.total||0)}</strong></div>`;
+  }).join('') : '<div style="font-size:12.5px;color:#94a3b8">No invoices yet.</div>');
+  document.getElementById('cm-content').innerHTML =
+    `<div class="hist-summary" style="margin:0 0 12px"><div><span>Quotations</span><b>${x.quotes.length}</b></div><div><span>Won value</span><b class="g">₹${fmt(x.won)}</b></div>${canInv?`<div><span>Due</span><b class="${x.due?'r':''}">₹${fmt(x.due)}</b></div>`:`<div><span>Quoted</span><b>₹${fmt(x.value)}</b></div>`}</div>
+     <div class="form-section-title" style="margin-top:4px">QUOTATIONS</div>${qHTML}${iHTML}`;
+  document.getElementById('customer-modal').style.display = 'flex';
+};
+window.closeCustomerProfile = () => { document.getElementById('customer-modal').style.display = 'none'; };
+window.newQuotationForCustomer = id => {
+  const c = allCustomers.find(x => x.id === id); if (!c) return;
+  closeCustomerProfile();
+  resetForm();
+  document.getElementById('f-cname').value = c.name || '';
+  document.getElementById('f-cphone').value = c.phone || '';
+  document.getElementById('f-cemail').value = c.email || '';
+  document.getElementById('f-caddr').value = c.addr || '';
+  showSection('create');
+  window.scrollTo(0, 0);
+};
+
 
 // ── SUPPORT TICKETS ────────────────────────────────────────────
 // Customers raise tickets from the public support.html page (no login
@@ -4991,6 +5171,10 @@ window.renderTickets = (search='', keepPage=false) => {
   const prioFilter = document.getElementById('ticket-filter-priority')?.value;
   let list = allTickets;
   if (search) { const s=search.toLowerCase(); list=list.filter(t=>t.ticketId?.toLowerCase().includes(s)||t.customerName?.toLowerCase().includes(s)||t.customerPhone?.includes(s)||t.subject?.toLowerCase().includes(s)); }
+  const tc = { '': list.length, Open:0, 'In Progress':0, Resolved:0, Closed:0 };
+  list.forEach(t => { tc[t.status||'Open'] = (tc[t.status||'Open']||0) + 1; });
+  document.getElementById('tickets-pills').innerHTML = [['','All'],['Open','Open'],['In Progress','In Progress'],['Resolved','Resolved'],['Closed','Closed']].map(([k,lab]) =>
+    `<button type="button" class="pill${(statusFilter||'')===k?' on':''}" aria-pressed="${(statusFilter||'')===k}" onclick="pillPick('ticket-filter-status','${k}','renderTickets','ticket-search-input')">${lab}<i>${tc[k]||0}</i></button>`).join('');
   if (statusFilter) list = list.filter(t => t.status === statusFilter);
   if (prioFilter) list = list.filter(t => t.priority === prioFilter);
   const { pageItems, page, totalPages, total } = paginateList(list, 'tickets', keepPage);
@@ -4999,14 +5183,17 @@ window.renderTickets = (search='', keepPage=false) => {
     : pageItems.map(t => {
         const lastUpdate = t.updatedAt?.toDate ? t.updatedAt.toDate() : (t.createdAt?.toDate ? t.createdAt.toDate() : null);
         return `<tr>
-        <td><span class="qt-id-badge">${esc(t.ticketId)}</span></td>
-        <td><strong>${esc(t.customerName)}</strong><br><small>${esc(t.customerPhone)}</small></td>
-        <td>${esc(t.subject)}</td>
-        <td>${esc(t.category||'Other')}</td>
-        <td><span class="${TICKET_PRIO_BADGE[t.priority]||'badge-prio-medium'}">${esc(t.priority||'Medium')}</span></td>
-        <td><span class="${TICKET_STATUS_BADGE[t.status]||'badge-open'}">${esc(t.status||'Open')}</span></td>
-        <td>${lastUpdate ? lastUpdate.toLocaleDateString('en-IN') : '—'}</td>
-        <td class="action-btns"><button onclick="openTicketModal('${t.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">Open</button></td>
+        <td data-label="Ticket ID"><span class="qt-id-badge">${esc(t.ticketId)}</span></td>
+        <td data-label="Customer"><strong>${esc(t.customerName)}</strong><br><small>${esc(t.customerPhone)}</small></td>
+        <td data-label="Subject">${esc(t.subject)}</td>
+        <td data-label="Category">${esc(t.category||'Other')}</td>
+        <td data-label="Priority"><span class="${TICKET_PRIO_BADGE[t.priority]||'badge-prio-medium'}">${esc(t.priority||'Medium')}</span></td>
+        <td data-label="Status"><span class="${TICKET_STATUS_BADGE[t.status]||'badge-open'}">${esc(t.status||'Open')}</span></td>
+        <td data-label="Last Update">${lastUpdate ? lastUpdate.toLocaleDateString('en-IN') : '—'}</td>
+        <td data-label="" class="action-btns">
+          ${t.customerPhone ? `<a href="tel:${esc(t.customerPhone)}" class="btn-icon" title="Call" aria-label="Call ${esc(t.customerName)}" style="text-decoration:none">${ICONS.phone}</a>
+          <a href="${waLink(t.customerPhone, `Hello ${t.customerName}, this is R.R Teen Set Solution regarding your ticket ${t.ticketId} (${t.subject}).`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="WhatsApp" aria-label="WhatsApp ${esc(t.customerName)}" style="text-decoration:none">${ICONS.chat}</a>` : ''}
+          <button onclick="openTicketModal('${t.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">Open</button></td>
         </tr>`;
       }).join('');
   renderPaginationControls('tickets-pagination', 'tickets', page, totalPages, total);
@@ -5145,6 +5332,10 @@ window.renderTestimonials = (search='', keepPage=false) => {
   const statusFilter = document.getElementById('testimonial-filter-status')?.value;
   let list = allTestimonials;
   if (search) { const s=search.toLowerCase(); list=list.filter(r=>r.name?.toLowerCase().includes(s)||r.city?.toLowerCase().includes(s)||r.text?.toLowerCase().includes(s)); }
+  const rc = { '': list.length, pending:0, approved:0, rejected:0 };
+  list.forEach(r => { rc[r.status||'pending'] = (rc[r.status||'pending']||0) + 1; });
+  document.getElementById('testimonials-pills').innerHTML = [['','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']].map(([k,lab]) =>
+    `<button type="button" class="pill${(statusFilter||'')===k?' on':''}" aria-pressed="${(statusFilter||'')===k}" onclick="pillPick('testimonial-filter-status','${k}','renderTestimonials','testimonial-search-input')">${lab}<i>${rc[k]||0}</i></button>`).join('');
   if (statusFilter) list = list.filter(r => (r.status||'pending') === statusFilter);
   const { pageItems, page, totalPages, total } = paginateList(list, 'testimonials', keepPage);
   tbody.innerHTML = pageItems.length === 0
@@ -5158,15 +5349,15 @@ window.renderTestimonials = (search='', keepPage=false) => {
           ? `<a href="${esc(r.photoUrl)}" target="_blank" rel="noopener noreferrer"><img src="${esc(r.photoUrl)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px" alt="Review photo"></a>`
           : '—';
         return `<tr>
-        <td><strong>${esc(r.name)}</strong>${r.phone ? '<br><small>'+esc(r.phone)+'</small>' : ''}</td>
-        <td>${esc(r.city||'—')}</td>
-        <td>${esc(r.projectType||'—')}</td>
-        <td style="color:#f5b301;white-space:nowrap">${stars}</td>
-        <td style="max-width:260px" title="${esc(r.text)}">${shortText}</td>
-        <td>${photoCell}</td>
-        <td><span class="${TST_STATUS_BADGE[st]||'badge-open'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td>
-        <td>${submitted}</td>
-        <td class="action-btns">
+        <td data-label="Name"><strong>${esc(r.name)}</strong>${r.phone ? '<br><small>'+esc(r.phone)+'</small>' : ''}</td>
+        <td data-label="City">${esc(r.city||'—')}</td>
+        <td data-label="Project">${esc(r.projectType||'—')}</td>
+        <td data-label="Rating" style="color:#f5b301;white-space:nowrap">${stars}</td>
+        <td data-label="Review" style="max-width:260px" title="${esc(r.text)}">${shortText}</td>
+        <td data-label="Photo">${photoCell}</td>
+        <td data-label="Status"><span class="${TST_STATUS_BADGE[st]||'badge-open'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span></td>
+        <td data-label="Submitted">${submitted}</td>
+        <td data-label="" class="action-btns">
           ${st !== 'approved' ? `<button onclick="approveTestimonial('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px;color:var(--green)">✓ Approve</button>` : ''}
           ${st !== 'rejected' ? `<button onclick="rejectTestimonial('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px;color:var(--red)">✕ Reject</button>` : ''}
           <button onclick="deleteTestimonialRecord('${r.id}')" class="btn-search" style="padding:5px 10px;font-size:12px">🗑</button>
@@ -5464,6 +5655,8 @@ window.loadQuotations = async () => {
   } catch(e) { reportError(e); showLoadError('history-tbody', 7, e); }
 };
 
+// Shared by the pill rows on Tickets / Testimonials: set the (hidden) status select, then re-render.
+window.pillPick = (selId, val, fn, searchId) => { document.getElementById(selId).value = val; window[fn](document.getElementById(searchId)?.value || ''); };
 let historyStatus = 'All';
 window.setHistoryStatus = st => { historyStatus = st; renderHistory(document.getElementById('search-input')?.value || ''); };
 window.renderHistory = (search='', keepPage=false) => {
@@ -6494,12 +6687,28 @@ function invoiceStatusOf(inv) {
   return 'partial';
 }
 
+let invOverdueOnly = false;
+window.setInvPill = k => {
+  invOverdueOnly = k === 'overdue';
+  document.getElementById('inv-filter-status').value = k === 'overdue' ? '' : k;
+  renderInvoices(document.getElementById('inv-search-input')?.value || '');
+};
 window.renderInvoices = (search='', keepPage=false) => {
   const tbody = document.getElementById('invoices-tbody');
   const statusFilter = document.getElementById('inv-filter-status')?.value;
   let list = allInvoices.filter(i => !i.deleted);
   if (search) { const s=search.toLowerCase(); list=list.filter(i=>i.cname?.toLowerCase().includes(s)||i.cphone?.includes(s)||i.invId?.toLowerCase().includes(s)); }
-  if (statusFilter) list = list.filter(i => invoiceStatusOf(i) === statusFilter);
+  // Pills: counts on the search-filtered list. 'overdue' = still has a balance and its due date has passed.
+  const todayStr = new Date().toISOString().split('T')[0];
+  const balOf = i => Math.max(0, (i.total||0) - (i.amountPaid||0));
+  const isOverdue = i => balOf(i) > 0 && i.dueDate && i.dueDate < todayStr;
+  const ic = { '':list.length, unpaid:0, partial:0, paid:0, overdue:0 };
+  list.forEach(i => { ic[invoiceStatusOf(i)]++; if (isOverdue(i)) ic.overdue++; });
+  const selP = invOverdueOnly ? 'overdue' : (statusFilter || '');
+  document.getElementById('inv-pills').innerHTML = [['','All'],['unpaid','Unpaid'],['partial','Partial'],['paid','Paid'],['overdue','Overdue']].map(([k,lab]) =>
+    `<button type="button" class="pill${selP===k?' on':''}" aria-pressed="${selP===k}" onclick="setInvPill('${k}')">${lab}<i>${ic[k]||0}</i></button>`).join('');
+  if (invOverdueOnly) list = list.filter(isOverdue);
+  else if (statusFilter) list = list.filter(i => invoiceStatusOf(i) === statusFilter);
 
   const { pageItems, page, totalPages, total } = paginateList(list, 'invoices', keepPage);
   tbody.innerHTML = pageItems.length === 0
@@ -6511,14 +6720,16 @@ window.renderInvoices = (search='', keepPage=false) => {
         const badge = status === 'paid' ? '<span class="badge-paid">Paid</span>'
                     : status === 'partial' ? '<span class="badge-partial">Partial</span>'
                     : '<span class="badge-unpaid">Unpaid</span>';
+        const late = isOverdue(i) ? Math.floor((new Date(todayStr) - new Date(i.dueDate)) / 864e5) : 0;
         return `<tr>
-        <td><span class="qt-id-badge">${esc(i.invId)}</span>${i.qtRef?`<br><small style="color:#94a3b8">from ${esc(i.qtRef)}</small>`:''}</td>
-        <td><strong>${esc(i.cname)}</strong><br><small>${esc(i.cphone)}</small></td>
-        <td><strong class="mono">₹${fmt(i.total)}</strong></td>
-        <td>₹${fmt(paid)}</td>
-        <td class="${balance>0?'balance-due':'balance-clear'}">₹${fmt(balance)}</td>
-        <td>${badge}<br><small>${i.date||'—'}</small></td>
-        <td class="action-btns">
+        <td data-label="Invoice ID"><span class="qt-id-badge">${esc(i.invId)}</span>${i.qtRef?`<br><small style="color:#94a3b8">from ${esc(i.qtRef)}</small>`:''}</td>
+        <td data-label="Customer"><strong>${esc(i.cname)}</strong><br><small>${esc(i.cphone)}</small></td>
+        <td data-label="Total"><strong class="mono">₹${fmt(i.total)}</strong></td>
+        <td data-label="Paid">₹${fmt(paid)}</td>
+        <td data-label="Balance" class="${balance>0?'balance-due':'balance-clear'}">₹${fmt(balance)}${late?`<br><small class="fu-chip due">${late} day${late>1?'s':''} overdue</small>`:''}</td>
+        <td data-label="Status">${badge}<br><small>${i.date||'—'}${i.dueDate?` · due ${esc(i.dueDate)}`:''}</small></td>
+        <td data-label="" class="action-btns">
+          ${balance>0?`<a href="${waLink(i.cphone, `Hello ${i.cname}, this is a gentle reminder from R.R Teen Set Solution. Invoice ${i.invId} has a balance of ₹${fmt(balance)}${i.dueDate?` (due on ${i.dueDate})`:''}. Kindly arrange the payment at your earliest convenience. Thank you!`)}" target="_blank" rel="noopener noreferrer" class="btn-icon btn-whatsapp" title="Send payment reminder" aria-label="Send payment reminder to ${esc(i.cname)}" style="text-decoration:none">${ICONS.bell||ICONS.chat}</a>`:''}
           <button onclick="viewInvoice('${i.id}')" class="btn-icon" title="Preview" aria-label="Preview">${ICONS.eye}</button>
           <button onclick="editInvoice('${i.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
           <button onclick="openPaymentModal('${i.id}')" class="btn-icon" title="Record Payment" aria-label="Record Payment">${ICONS.coin}</button>
