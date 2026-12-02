@@ -378,14 +378,80 @@ function renderEmpProfileTab(worker) {
 }
 
 
+// ── Home (Time In/Out) screen ─────────────────────────────────────
+// Greeting + live clock + today's status, the 3 verification steps the
+// server/phone really performs (PIN, selfie, location), the punch button,
+// and this month's snapshot. Element ids used by the submit/PIN/selfie
+// handlers below (att-submit-btn, att-gps-line, selfie-circle, selfie-hint,
+// att-photo-input, .pin-box[data-pin-idx]) are unchanged.
+let _clockTimer = null;
+function startPortalClock(timeInAt) {
+  clearInterval(_clockTimer);
+  const tick = () => {
+    const c = document.getElementById('pt-clock');
+    if (!c) { clearInterval(_clockTimer); return; }
+    const now = new Date();
+    c.textContent = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    const el = document.getElementById('pt-elapsed');
+    if (el && timeInAt) {
+      const sec = Math.max(0, Math.floor((now - new Date(timeInAt)) / 1000));
+      el.textContent = `${Math.floor(sec/3600)}h ${String(Math.floor(sec%3600/60)).padStart(2,'0')}m ${String(sec%60).padStart(2,'0')}s`;
+    }
+  };
+  tick(); _clockTimer = setInterval(tick, 1000);
+}
+
+function portalGreeting(worker) {
+  const h = new Date().getHours();
+  const hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const first = (worker.name || '').trim().split(/\s+/)[0] || 'there';
+  const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<div class="pt-hello"><div class="pt-hi">${hi},</div><div class="pt-name">${esc(first)}</div><div class="pt-date">${esc(date)} · ${esc(worker.role || 'Team')}</div></div>`;
+}
+
+function monthSnapshotHTML(worker) {
+  const now = new Date();
+  const prefix = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-`;
+  const summary = worker.attendanceSummary || {};
+  let present = 0, half = 0, leave = 0, absent = 0, earned = 0;
+  Object.keys(summary).filter(d => d.startsWith(prefix)).forEach(d => {
+    const r = summary[d];
+    if (r.status === 'Present') present++; else if (r.status === 'Half Day') half++;
+    else if (r.status === 'Paid Leave') leave++; else if (r.status === 'Absent') absent++;
+    earned += r.wageAmount || 0;
+  });
+  const monthName = now.toLocaleDateString('en-IN', { month: 'long' });
+  return `<div class="pt-card"><div class="pt-card-title">${esc(monthName)} so far</div>
+    <div class="pt-stats">
+      <div><b class="g">${present}</b><span>Present</span></div>
+      <div><b class="y">${half}</b><span>Half day</span></div>
+      <div><b class="b">${leave}</b><span>Leave</span></div>
+      <div><b class="r">${absent}</b><span>Absent</span></div>
+    </div>
+    <div class="pt-earn"><span>Earned this month</span><b>₹${fmt(earned)}</b></div></div>`;
+}
+
+const LOCK_IC = `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
+function securityNoteHTML() {
+  return `<div class="pt-secure">${LOCK_IC}<div><b>Secure punch</b>
+    <span>Your PIN is checked by the server, your selfie and location are recorded with the time, and this link works only for you. Never share your link or PIN.</span>
+    <span class="hi">Aapka PIN server check karta hai. Link aur PIN kisi ko na dein.</span></div></div>`;
+}
+
 function renderAttendanceCompletedView(worker, state) {
+  clearInterval(_clockTimer);
   const hrs = state.hoursWorked || 0;
   const h = Math.floor(hrs), m = Math.round((hrs - h) * 60);
-  document.getElementById('attendance-body').innerHTML = `<div class="bp-card att-confirmed-box">
-    <div class="bp-stamp"><div class="bp-stamp-inner">Logged<br>${esc(state.status)}</div></div>
-    <div style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--bp-line);letter-spacing:.3px">${esc(state.timeInDisplay)} → ${esc(state.timeOutDisplay)} · ${h}H ${m}M</div>
-    <div style="font-size:12px;color:var(--bp-line);opacity:.55;margin-top:12px;font-family:'IBM Plex Mono',monospace">Awaiting office confirmation · reopen this link tomorrow</div>
-  </div>`;
+  const tone = state.status === 'Present' ? 'ok' : state.status === 'Half Day' ? 'half' : 'low';
+  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
+    <div class="pt-card pt-done pt-${tone}">
+      <div class="pt-check"><svg viewBox="0 0 24 24" class="ic"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="pt-done-title">Day logged · ${esc(state.status)}</div>
+      <div class="pt-done-time">${esc(state.timeInDisplay)} <i>→</i> ${esc(state.timeOutDisplay)}</div>
+      <div class="pt-done-hrs">${h}h ${m}m worked</div>
+      <div class="pt-done-note">Waiting for office confirmation. Open this link again tomorrow.</div>
+    </div>
+    ${monthSnapshotHTML(worker)}${securityNoteHTML()}`;
 }
 
 // Shared form for both Time In and Time Out — PIN + a live selfie (camera
@@ -395,53 +461,48 @@ function renderAttendanceCompletedView(worker, state) {
 function renderAttendanceForm(mode, worker, localState) {
   window._attPhotoData = null;
   const isTimeOut = mode === 'timeout';
-  const checkedInLine = isTimeOut
-    ? `<div class="att-gps-status" style="justify-content:center;margin-bottom:14px">CHECKED IN ${esc(localState.timeInDisplay)}${localState.timeInVerified ? '' : ' · LOCATION UNVERIFIED'}</div>`
-    : '';
-  document.getElementById('attendance-body').innerHTML = `
-    <div class="bp-card">
-      <div class="bp-titleblock">
-        <div class="bp-titleblock-cell" style="flex:1.4">
-          <div class="bp-titleblock-label">Worker</div>
-          <div class="bp-titleblock-value">${esc(worker.name)}</div>
-        </div>
-        <div class="bp-titleblock-cell">
-          <div class="bp-titleblock-label">Trade</div>
-          <div class="bp-titleblock-value">${esc(worker.role||'—')}</div>
-        </div>
-        <div class="bp-titleblock-cell">
-          <div class="bp-titleblock-label">Date</div>
-          <div class="bp-titleblock-value">${esc(window._attToday.slice(5))}</div>
-        </div>
+  const status = isTimeOut
+    ? `<div class="pt-status on"><i></i>Working since ${esc(localState.timeInDisplay)}${localState.timeInVerified ? '' : ' · location unverified'}</div><div class="pt-elapsed" id="pt-elapsed">0h 00m 00s</div>`
+    : `<div class="pt-status"><i></i>Not punched in yet</div>`;
+  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
+    <div class="pt-card pt-clockcard">
+      <div class="pt-clock" id="pt-clock">--:--:--</div>
+      ${status}
+    </div>
+    <div class="pt-card">
+      <div class="pt-card-title">Verify to ${isTimeOut ? 'punch out' : 'punch in'}</div>
+      <div class="pt-steps">
+        <div class="pt-step" id="vstep-pin"><b>1</b><span>PIN</span></div>
+        <div class="pt-step" id="vstep-photo"><b>2</b><span>Selfie</span></div>
+        <div class="pt-step" id="vstep-loc"><b>3</b><span>Location</span></div>
       </div>
-      <p style="font-size:12px;line-height:1.55;margin:0 0 12px;color:var(--bp-line)">Your photo, location and punch time are recorded for attendance and wages only. Aapki photo, location aur punch ka samay sirf hazri aur vetan ke liye record hota hai. Questions: +91 85272 58462.</p>
-      ${checkedInLine}
-      <div class="bp-dim-divider"><span>Verification</span></div>
       <div class="form-group" style="text-align:center">
-        <label class="form-label" style="display:block;text-align:center;margin-bottom:10px">PIN</label>
+        <label class="form-label" style="display:block;text-align:center;margin-bottom:8px">Enter your 4-digit PIN</label>
         <div class="pin-box-row">
-          ${[0,1,2,3].map(i => `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="pin-box" data-pin-idx="${i}" oninput="handlePinBoxInput(this,${i})" onkeydown="handlePinBoxKeydown(event,${i})">`).join('')}
+          ${[0,1,2,3].map(i => `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="pin-box" data-pin-idx="${i}" aria-label="PIN digit ${i+1}" oninput="handlePinBoxInput(this,${i})" onkeydown="handlePinBoxKeydown(event,${i})">`).join('')}
         </div>
       </div>
-      <div class="form-group" style="text-align:center;margin-top:18px">
-        <label class="form-label" style="display:block;text-align:center;margin-bottom:2px">Site Photo</label>
+      <div class="form-group" style="text-align:center;margin-top:16px">
+        <label class="form-label" style="display:block;text-align:center;margin-bottom:2px">Take a selfie</label>
         <div class="selfie-picker">
           <label class="selfie-circle" id="selfie-circle" for="att-photo-input">
             <svg viewBox="0 0 24 24" class="selfie-placeholder-ic" fill="none" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
             <div class="selfie-camera-badge"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/></svg></div>
             <input type="file" accept="image/*" capture="user" id="att-photo-input" onchange="handleAttendancePhotoSelect(this.files)">
           </label>
-          <div class="selfie-hint" id="selfie-hint">TAP TO CAPTURE</div>
+          <div class="selfie-hint" id="selfie-hint">Tap to open camera</div>
         </div>
       </div>
-      <div class="bp-dim-divider" style="margin-top:20px"><span>Log Entry</span></div>
       <div class="att-mark-grid">
         <button class="att-mark-btn ${isTimeOut?'att-mark-absent':'att-mark-present'}" id="att-submit-btn" onclick="${isTimeOut?'submitTimeOut()':'submitTimeIn()'}" disabled>
           <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> ${isTimeOut?'Punch Out':'Punch In'}
         </button>
       </div>
-      <div class="att-gps-status" id="att-gps-line" style="justify-content:center;margin-top:12px">Location &amp; photo checked on submit</div>
-    </div>`;
+      <div class="att-gps-status" id="att-gps-line" style="justify-content:center;margin-top:12px">Your location is checked when you press the button</div>
+      <p class="pt-privacy">Photo, location and time are used only for attendance and wages. · Photo, location aur samay sirf hazri aur vetan ke liye.</p>
+    </div>
+    ${monthSnapshotHTML(worker)}${securityNoteHTML()}`;
+  startPortalClock(isTimeOut ? localState.timeInAt : null);
 }
 
 // One digit per box, auto-advances to the next box and auto-focuses back
@@ -500,7 +561,7 @@ window.handleAttendancePhotoSelect = (files) => {
       circle.innerHTML = `<img src="${dataUrl}" alt="Selfie preview"><div class="selfie-camera-badge"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/></svg></div><input type="file" accept="image/*" capture="user" id="att-photo-input" onchange="handleAttendancePhotoSelect(this.files)">`;
     }
     const hint = document.getElementById('selfie-hint');
-    if (hint) hint.textContent = 'Looking good — tap to retake';
+    if (hint) hint.textContent = 'Photo captured · tap to retake';
     checkAttendanceFormReady();
   }).catch(e => { reportError(e); toast('Could not read that photo — please try again.', 'error'); });
 };
@@ -508,6 +569,8 @@ window.handleAttendancePhotoSelect = (files) => {
 window.checkAttendanceFormReady = () => {
   const pin = getPinBoxValue();
   const btn = document.getElementById('att-submit-btn');
+  document.getElementById('vstep-pin')?.classList.toggle('done', pin.length === 4);
+  document.getElementById('vstep-photo')?.classList.toggle('done', !!window._attPhotoData);
   if (btn) btn.disabled = !(pin.length === 4 && window._attPhotoData);
 };
 
@@ -526,6 +589,8 @@ function captureGpsAndVerify(callback) {
         if (d <= (site.radiusMeters || 200)) verified = true;
       }
     }
+    const st = document.getElementById('vstep-loc');
+    if (st) { st.classList.add(loc ? 'done' : 'warn'); }
     callback(loc, verified, distanceMeters, nearestLocationName);
   };
 
