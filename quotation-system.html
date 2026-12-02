@@ -35,9 +35,9 @@
      reaches the <img> tag further down; preloading it here lets the
      request start alongside (not after) the font/CSS requests. -->
 <link rel="preload" as="image" href="https://rrteensetsolution.com/images/login-bg.jpg" fetchpriority="high">
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet"></noscript>
 <!-- Real PDF generation (replaces browser print-to-PDF). deferred: these are
      only touched inside generateRealPDF(), never at parse time, so there's
      no need to block the initial page render on ~500KB of script the user
@@ -65,6 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
+<link rel="stylesheet" href="/crm/theme.css?v=1">
 </head>
 <body>
 
@@ -147,6 +148,13 @@
     <div class="mobile-topbar-title" id="mobile-topbar-title">R.R Teen Set Solution</div>
   </div>
   <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+  <nav class="tabbar" id="tabbar" aria-label="Main">
+    <button type="button" data-tab="dashboard" onclick="tabGo('dashboard')"><svg viewBox="0 0 24 24" class="ic"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9a1 1 0 0 0 1 1H18.5a1 1 0 0 0 1-1v-9"/></svg><span>Home</span></button>
+    <button type="button" data-tab="leads" onclick="tabGo('leads')"><svg viewBox="0 0 24 24" class="ic"><path d="M6 3h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2L20 14v3a2 2 0 0 1-2 2C10.5 19 5 13.5 5 6a2 2 0 0 1 1-2Z"/></svg><span>Leads</span></button>
+    <button type="button" data-tab="history" onclick="tabGo('history')"><svg viewBox="0 0 24 24" class="ic"><line x1="8" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="20" y2="12"/><line x1="8" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r=".8"/><circle cx="4" cy="12" r=".8"/><circle cx="4" cy="18" r=".8"/></svg><span>Quotes</span></button>
+    <button type="button" data-tab="invoices" onclick="tabGo('invoices')"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 10h18"/></svg><span>Billing</span></button>
+    <button type="button" onclick="toggleSidebar()"><svg viewBox="0 0 24 24" class="ic"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg><span>More</span></button>
+  </nav>
   <div class="shell">
     <aside class="sidebar">
       <div class="sidebar-logo">
@@ -2005,6 +2013,7 @@ function applyRolePermissions() {
     }
     h.style.display = anyVisible ? '' : 'none';
   });
+  window.syncTabbar?.();
   // If current active section isn't allowed for this role, jump to the first allowed one
   const activeBtn = document.querySelector('.nav-btn.active');
   const activeSection = activeBtn?.getAttribute('data-section');
@@ -4113,6 +4122,16 @@ document.addEventListener('wheel', () => {
   if (document.activeElement?.type === 'number') document.activeElement.blur();
 }, { passive: true });
 
+window.tabGo = sec => document.querySelector(`.nav-btn[data-section="${sec}"]`)?.click();
+window.syncTabbar = () => {
+  const active = document.querySelector('.nav-btn.active')?.getAttribute('data-section');
+  document.querySelectorAll('#tabbar [data-tab]').forEach(b => {
+    const nav = document.querySelector(`.nav-btn[data-section="${b.dataset.tab}"]`);
+    b.hidden = !nav || nav.style.display === 'none';
+    b.classList.toggle('active', b.dataset.tab === active);
+  });
+};
+
 window.showSection = id => {
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -4121,6 +4140,7 @@ window.showSection = id => {
   const titleEl = document.getElementById('mobile-topbar-title');
   if (titleEl) titleEl.textContent = SECTION_TITLES[id] || 'R.R Teen Set Solution';
   closeSidebar(); // no-op on desktop widths, closes the drawer on mobile after navigating
+  syncTabbar();
   if (id === 'dashboard') loadDashboard();
   if (id === 'history')   loadQuotations();
   if (id === 'analytics') renderAnalytics();
