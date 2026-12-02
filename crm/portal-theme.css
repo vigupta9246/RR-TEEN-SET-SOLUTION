@@ -1,0 +1,107 @@
+/* Employee portal redesign — overrides the old "blueprint" look in crm.css.
+   Scoped to #attendance-screen so nothing in the CRM or customer portal changes.
+   Undo: remove the <link> to this file. */
+#attendance-screen{
+  --p-bg:#f3f5fb;--p-card:#fff;--p-text:#1c2333;--p-muted:#6b7488;--p-line:#e8ebf2;
+  --p-accent:#3b5bdb;--p-accent-2:#1f3a73;--p-green:#12945f;--p-red:#d6453d;--p-amber:#f08c00;
+  background:var(--p-bg)!important;font-family:'Plus Jakarta Sans','IBM Plex Sans',system-ui,sans-serif;color:var(--p-text);
+  -webkit-font-smoothing:antialiased;
+}
+/* top bar */
+#attendance-screen .portal-topbar{background:linear-gradient(135deg,#1f3a73 0%,#3b5bdb 100%);padding:max(14px,env(safe-area-inset-top)) 18px 14px;box-shadow:0 6px 20px rgba(31,58,115,.25)}
+#attendance-screen .portal-topbar::after{display:none}
+#attendance-screen .portal-logo{background:#fff;border-radius:10px;padding:4px 6px;height:34px}
+#attendance-screen .portal-wordmark{font-family:inherit;text-transform:none;letter-spacing:-.2px;font-size:16px;font-weight:800}
+#attendance-screen .portal-tagline{font-family:inherit;letter-spacing:.4px;text-transform:none;font-size:11.5px;color:rgba(255,255,255,.75)}
+/* bottom tab bar (app feel) */
+#attendance-screen .emp-portal-tabs{position:fixed;top:auto;left:0;right:0;bottom:0;height:auto;margin:0;z-index:50;display:flex;gap:2px;overflow:visible;
+  background:rgba(255,255,255,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:0;border-top:1px solid var(--p-line);
+  box-shadow:0 -6px 20px rgba(28,35,51,.07);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#attendance-screen .emp-tab-btn{flex:1;flex-direction:column;gap:3px;min-height:52px;padding:6px 2px;border-radius:12px;background:none;box-shadow:none;
+  font:700 10.5px inherit;font-family:inherit;color:#8a93a6;opacity:1;justify-content:center;-webkit-tap-highlight-color:transparent}
+#attendance-screen .emp-tab-btn .ic{width:22px;height:22px;stroke-width:1.8}
+#attendance-screen .emp-tab-btn.active{color:var(--p-accent);background:#edf1ff}
+#attendance-screen .portal-body{max-width:520px;padding:18px 16px calc(96px + env(safe-area-inset-bottom))}
+/* generic cards used by Calendar / Leave / Salary / Profile tabs */
+#attendance-screen .portal-card,#attendance-screen .bp-card{background:var(--p-card);border:1px solid var(--p-line);border-radius:18px;box-shadow:0 1px 2px rgba(28,35,51,.05),0 6px 20px rgba(28,35,51,.05);padding:20px 18px}
+#attendance-screen .portal-card::before,#attendance-screen .portal-card::after,#attendance-screen .bp-card::before,#attendance-screen .bp-card::after{display:none}
+#attendance-screen .portal-cname{font-family:inherit;text-transform:none;font-size:20px;font-weight:800;letter-spacing:-.3px;color:var(--p-text)}
+#attendance-screen .portal-ptype{font-family:inherit;color:var(--p-muted);font-size:13px;letter-spacing:0}
+#attendance-screen .btn,#attendance-screen .btn-save{border-radius:12px;font-family:inherit;text-transform:none;letter-spacing:0}
+#attendance-screen .form-input,#attendance-screen .form-select,#attendance-screen textarea{border-radius:12px;border-color:var(--p-line)}
+#attendance-screen .portal-error{border-radius:16px}
+
+/* home screen */
+.pt-hello{margin:2px 4px 14px}
+.pt-hi{font-size:14px;color:var(--p-muted,#6b7488);font-weight:600}
+.pt-name{font-size:28px;font-weight:800;letter-spacing:-.6px;line-height:1.15}
+.pt-date{font-size:13px;color:#6b7488;margin-top:3px}
+.pt-card{background:#fff;border:1px solid #e8ebf2;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(28,35,51,.05),0 6px 20px rgba(28,35,51,.05)}
+.pt-card-title{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#6b7488;margin-bottom:12px}
+.pt-clockcard{text-align:center;background:linear-gradient(160deg,#1f3a73,#3b5bdb);color:#fff;border:0}
+.pt-clock{font-size:38px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.pt-status{display:inline-flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;font-weight:700;background:rgba(255,255,255,.16);padding:6px 14px;border-radius:999px}
+.pt-status i{width:8px;height:8px;border-radius:50%;background:#ffd43b}
+.pt-status.on i{background:#51cf66;animation:ptPulse 1.6s infinite}
+.pt-elapsed{margin-top:10px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;opacity:.95}
+@keyframes ptPulse{0%{box-shadow:0 0 0 0 rgba(81,207,102,.7)}70%{box-shadow:0 0 0 8px rgba(81,207,102,0)}100%{box-shadow:0 0 0 0 rgba(81,207,102,0)}}
+/* verification steps */
+.pt-steps{display:flex;gap:8px;margin-bottom:16px}
+.pt-step{flex:1;display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:#f5f6fa;border:1px solid transparent;font-size:12.5px;font-weight:700;color:#6b7488;transition:all .2s}
+.pt-step b{width:22px;height:22px;border-radius:50%;background:#dfe3ee;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.pt-step.done{background:#e8f7ef;color:#12945f;border-color:#b9e6cd}
+.pt-step.done b{background:#12945f;font-size:0}
+.pt-step.done b::after{content:'✓';font-size:12px}
+.pt-step.warn{background:#fff4e0;color:#b36b00;border-color:#ffd8a3}
+.pt-step.warn b{background:#f08c00}
+/* PIN + selfie */
+#attendance-screen .pin-box{border:1.5px solid #dfe3ee;border-radius:14px;background:#f8f9fc;width:54px;height:60px;font-family:inherit;font-weight:800;font-size:24px;color:#1c2333}
+#attendance-screen .pin-box:focus{border-color:#3b5bdb;background:#fff;box-shadow:0 0 0 4px rgba(59,91,219,.15);outline:0}
+#attendance-screen .pin-box.filled{background:#3b5bdb;border-color:#3b5bdb;color:#fff}
+#attendance-screen .pin-box-row{gap:10px}
+#attendance-screen .selfie-circle{width:96px;height:96px;border-radius:50%;border:2px dashed #b9c3e6;background:#f5f7ff;overflow:visible}
+#attendance-screen .selfie-circle.has-photo{border:3px solid #12945f}
+#attendance-screen .selfie-circle img{border-radius:50%}
+#attendance-screen .selfie-circle .selfie-placeholder-ic{stroke:#3b5bdb;opacity:.8}
+#attendance-screen .selfie-camera-badge{background:#3b5bdb;border:2px solid #fff;width:28px;height:28px;right:-2px;bottom:-2px}
+#attendance-screen .selfie-hint{font-family:inherit;font-size:12px;opacity:.8;color:#6b7488;letter-spacing:0}
+/* punch button */
+#attendance-screen .att-mark-btn{border-radius:16px;border:0;padding:18px;font-family:inherit;text-transform:none;letter-spacing:0;font-size:17px;font-weight:800;background:#dfe3ee;color:#8a93a6;opacity:1;display:flex;align-items:center;justify-content:center;gap:10px}
+#attendance-screen .att-mark-btn .ic{width:22px;height:22px}
+#attendance-screen .att-mark-btn.att-mark-present:not(:disabled){background:linear-gradient(135deg,#12945f,#2fbf71);color:#fff;box-shadow:0 10px 24px rgba(18,148,95,.35)}
+#attendance-screen .att-mark-btn.att-mark-absent:not(:disabled){background:linear-gradient(135deg,#d6453d,#f0625a);color:#fff;box-shadow:0 10px 24px rgba(214,69,61,.3)}
+#attendance-screen .att-mark-btn:disabled{opacity:1;cursor:not-allowed}
+#attendance-screen .att-gps-status{font-family:inherit;font-size:12px;opacity:.9;color:#6b7488}
+#attendance-screen .att-gps-status.att-gps-fail{color:#d6453d;font-weight:700}
+.pt-privacy{margin:12px 0 0;font-size:11px;line-height:1.5;color:#98a1b3;text-align:center}
+/* month snapshot */
+.pt-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pt-stats div{background:#f5f6fa;border-radius:12px;padding:10px 4px;text-align:center}
+.pt-stats b{display:block;font-size:22px;font-weight:800}
+.pt-stats b.g{color:#12945f}.pt-stats b.y{color:#f08c00}.pt-stats b.b{color:#3b5bdb}.pt-stats b.r{color:#d6453d}
+.pt-stats span{font-size:11px;color:#6b7488;font-weight:700}
+.pt-earn{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #e8ebf2;font-size:13px;color:#6b7488;font-weight:700}
+.pt-earn b{font-size:18px;color:#1c2333}
+/* security note */
+.pt-secure{display:flex;gap:12px;align-items:flex-start;background:#edf1ff;border:1px solid #d5defa;border-radius:16px;padding:14px;margin-bottom:14px;color:#1f3a73}
+.pt-secure .ic{width:22px;height:22px;flex:none;stroke:#3b5bdb;margin-top:2px}
+.pt-secure b{display:block;font-size:13.5px;margin-bottom:2px}
+.pt-secure span{display:block;font-size:12px;line-height:1.5;color:#44527a}
+.pt-secure .hi{margin-top:4px;color:#6b7aa8}
+/* done state */
+.pt-done{text-align:center;padding:26px 18px}
+.pt-check{width:72px;height:72px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:#e8f7ef;animation:ptPop .5s cubic-bezier(.2,1.5,.4,1)}
+.pt-check .ic{width:36px;height:36px;stroke:#12945f;stroke-width:2.4}
+.pt-half .pt-check{background:#fff4e0}.pt-half .pt-check .ic{stroke:#f08c00}
+.pt-low .pt-check{background:#fdecea}.pt-low .pt-check .ic{stroke:#d6453d}
+.pt-done-title{font-size:19px;font-weight:800}
+.pt-done-time{font-size:22px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums}
+.pt-done-time i{font-style:normal;color:#98a1b3;margin:0 6px}
+.pt-done-hrs{font-size:14px;color:#6b7488;font-weight:700;margin-top:2px}
+.pt-done-note{font-size:12px;color:#98a1b3;margin-top:14px}
+@keyframes ptPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.pt-status.on i,.pt-check{animation:none}}
+/* calendar / month nav polish */
+#attendance-screen .mat-cell{border-color:transparent;border-radius:10px}
+#attendance-screen .mat-cell.mat-today{box-shadow:0 0 0 2px #3b5bdb}
+#attendance-screen .emp-month-nav button{border:1px solid #e8ebf2;border-radius:10px;background:#fff;color:#1c2333}
