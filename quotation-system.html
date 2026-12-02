@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=2">
+<link rel="stylesheet" href="/crm/theme.css?v=3">
 </head>
 <body>
 
@@ -376,9 +376,11 @@
           </div>
           <button class="btn-export" onclick="exportHistoryCSV()"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3v13m0 0-4.5-4.5M12 16l4.5-4.5"/><path d="M4 18v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg> Export CSV</button>
         </div>
+        <div class="hist-summary" id="history-summary"></div>
+        <div class="pill-row" id="history-pills" role="group" aria-label="Filter by status"></div>
         <div class="table-card">
           <div style="overflow-x:auto">
-            <table class="data-table">
+            <table class="data-table mobile-cards">
               <thead><tr>
                 <th>QT ID</th><th>Customer</th><th>Project</th><th>Area</th><th>Amount</th><th>Date / Status</th><th>Actions</th>
               </tr></thead>
@@ -5462,6 +5464,8 @@ window.loadQuotations = async () => {
   } catch(e) { reportError(e); showLoadError('history-tbody', 7, e); }
 };
 
+let historyStatus = 'All';
+window.setHistoryStatus = st => { historyStatus = st; renderHistory(document.getElementById('search-input')?.value || ''); };
 window.renderHistory = (search='', keepPage=false) => {
   const tbody = document.getElementById('history-tbody');
   const from  = document.getElementById('filter-from')?.value;
@@ -5470,6 +5474,20 @@ window.renderHistory = (search='', keepPage=false) => {
   if (search) { const s=search.toLowerCase(); list=list.filter(q=>q.cname?.toLowerCase().includes(s)||q.cphone?.includes(s)||q.qtId?.toLowerCase().includes(s)); }
   if (from) list = list.filter(q => q.date >= from);
   if (to)   list = list.filter(q => q.date <= to);
+  // Status pills + summary are computed on the search/date-filtered list, then the pill narrows it.
+  const statusOf = q => q.isDraft ? 'Draft' : (q.dealStatus || 'Pending');
+  const counts = { All: list.length, Pending:0, Sent:0, Won:0, Lost:0, Draft:0 };
+  let wonValue = 0, openValue = 0;
+  list.forEach(q => {
+    const st = statusOf(q); counts[st] = (counts[st]||0) + 1;
+    if (st === 'Won') wonValue += q.total||0; else if (st === 'Pending' || st === 'Sent') openValue += q.total||0;
+  });
+  if (!(historyStatus in counts)) historyStatus = 'All';
+  document.getElementById('history-summary').innerHTML =
+    `<div><span>Quotations</span><b>${counts.All}</b></div><div><span>Won value</span><b class="g">₹${fmt(wonValue)}</b></div><div><span>Open value</span><b>₹${fmt(openValue)}</b></div>`;
+  document.getElementById('history-pills').innerHTML = ['All','Pending','Sent','Won','Lost','Draft'].map(st =>
+    `<button type="button" class="pill${historyStatus===st?' on':''}" aria-pressed="${historyStatus===st}" onclick="setHistoryStatus('${st}')">${st}<i>${counts[st]||0}</i></button>`).join('');
+  if (historyStatus !== 'All') list = list.filter(q => statusOf(q) === historyStatus);
   const { pageItems, page, totalPages, total } = paginateList(list, 'history', keepPage);
   tbody.innerHTML = pageItems.length === 0
     ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748b">No quotations found</td></tr>`
@@ -5481,16 +5499,16 @@ window.renderHistory = (search='', keepPage=false) => {
           ? ` <span class="badge-inprogress" style="background:#fee2e2;color:#991b1b" title="${esc(q.approvalNote||'Rejected by Admin')}">Rejected</span>`
           : '';
         return `<tr>
-        <td><span class="qt-id-badge">${esc(q.qtId)}</span>${q.isRecurring?` <span class="badge-inprogress" title="Renews ${esc(q.recurringFreq||'')}${q.nextRenewalDate?' — next: '+esc(q.nextRenewalDate):''}">AMC</span>`:''}${approvalBadge}</td>
-        <td><strong>${esc(q.cname)}</strong><br><small>${esc(q.cphone)}</small></td>
-        <td>${esc(q.ptype)}</td>
-        <td>${(q.area||0).toLocaleString('en-IN')} sq.ft</td>
-        <td><strong class="mono">₹${fmt(q.total)}</strong></td>
-        <td>${q.date||'—'}<br>${q.isDraft?'<span class="badge-draft">Draft</span>':`
+        <td data-label="QT ID"><span class="qt-id-badge">${esc(q.qtId)}</span>${q.isRecurring?` <span class="badge-inprogress" title="Renews ${esc(q.recurringFreq||'')}${q.nextRenewalDate?' — next: '+esc(q.nextRenewalDate):''}">AMC</span>`:''}${approvalBadge}</td>
+        <td data-label="Customer"><strong>${esc(q.cname)}</strong><br><small>${esc(q.cphone)}</small></td>
+        <td data-label="Project">${esc(q.ptype)}</td>
+        <td data-label="Area">${(q.area||0).toLocaleString('en-IN')} sq.ft</td>
+        <td data-label="Amount"><strong class="mono">₹${fmt(q.total)}</strong></td>
+        <td data-label="Date / Status">${q.date||'—'}<br>${q.isDraft?'<span class="badge-draft">Draft</span>':`
           <select onchange="updateDealStatus('${q.id}',this.value)" class="form-select" style="padding:3px 6px;font-size:11px;max-width:110px">
             ${['Pending','Sent','Won','Lost'].map(s=>`<option ${(q.dealStatus||'Pending')===s?'selected':''}>${s}</option>`).join('')}
           </select>`}</td>
-        <td class="action-btns">
+        <td data-label="" class="action-btns">
           <button onclick="viewQT('${q.id}')" class="btn-icon" title="Preview" aria-label="Preview">${ICONS.eye}</button>
           <button onclick="editQT('${q.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
           ${isBlocked
