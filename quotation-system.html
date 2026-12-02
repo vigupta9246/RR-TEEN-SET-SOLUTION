@@ -65,7 +65,7 @@
   }
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=1">
-<link rel="stylesheet" href="/crm/theme.css?v=1">
+<link rel="stylesheet" href="/crm/theme.css?v=2">
 </head>
 <body>
 
@@ -216,6 +216,11 @@
           <div class="stat-card" data-requires="quotations"><div class="stat-label">FOLLOW-UPS DUE</div><div class="stat-value" id="dash-followup-count">—</div></div>
           <div class="stat-card"><div class="stat-label">WEBSITE CALL CLICKS (TOTAL)</div><div class="stat-value" id="dash-calls-total">—</div></div>
           <div class="stat-card"><div class="stat-label">CALL CLICKS (LAST 30 DAYS)</div><div class="stat-value green" id="dash-calls-30d">—</div></div>
+        </div>
+
+        <div class="dash-charts" data-requires="quotations">
+          <div class="type-breakdown"><div class="breakdown-title">Won revenue — last 6 months</div><div id="dash-chart-rev"></div></div>
+          <div class="type-breakdown"><div class="breakdown-title">Quotation outcomes</div><div id="dash-chart-donut"></div></div>
         </div>
 
         <div class="type-breakdown" style="margin-bottom:20px" data-requires="leads">
@@ -1496,6 +1501,7 @@
 
 <script type="module">
 import { reportError, setBtnLoading, generateRealPDF, toCSV, downloadCSV, csvDate, fbDate, ICONS, fmt, esc, isValidEmail, escJsAttr, numberToWordsIndian, getFinancialYear } from "/crm/core.js?v=1";
+import { areaChart, donut } from "/crm/charts.js?v=1";
 import { createCustomerPortal } from "/crm/portal.js?v=1";
 import { createWorkerPortal } from "/crm/attendance.js?v=1";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
@@ -3693,6 +3699,24 @@ window.loadDashboard = async () => {
       });
       const wonRevenue = wonThisMonth.reduce((s,q)=>s+(q.total||0),0);
       const convRate = (won.length+lost.length) > 0 ? Math.round(won.length/(won.length+lost.length)*100) : 0;
+
+      // Charts: revenue of Won deals per month (same date rule as the "won this month" card)
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({ y: d.getFullYear(), m: d.getMonth(), label: d.toLocaleString('en-IN', { month: 'short' }), value: 0 });
+      }
+      won.forEach(q => {
+        const d = q.updatedAt?.toDate ? q.updatedAt.toDate() : new Date(q.date||now);
+        const slot = months.find(x => x.y === d.getFullYear() && x.m === d.getMonth());
+        if (slot) slot.value += (q.total||0);
+      });
+      document.getElementById('dash-chart-rev').innerHTML = areaChart(months);
+      document.getElementById('dash-chart-donut').innerHTML = donut([
+        { label:'Won', value:won.length, color:'#12945f' },
+        { label:'Pending', value:pending.length, color:'#3b5bdb' },
+        { label:'Lost', value:lost.length, color:'#d6453d' }
+      ]);
 
       animateCount('dash-pending-qt', pending.length);
       document.getElementById('dash-won-month').textContent = '₹' + fmt(wonRevenue);
