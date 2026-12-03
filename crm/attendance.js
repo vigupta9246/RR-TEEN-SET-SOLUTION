@@ -807,6 +807,24 @@ function captureGpsAndVerify(callback) {
       }
     }
     const st = document.getElementById('vstep-loc');
+    // HARD LOCK: when the office has set up site locations, a punch is only
+    // accepted from inside a site's radius. No location / too far = blocked.
+    // (If no site is configured at all, there is nothing to check against.)
+    if ((window._attLocationsList || []).length && !verified) {
+      if (st) { st.classList.remove('done'); st.classList.add('warn'); }
+      const hi = _lang === 'hi';
+      const msg = !loc
+        ? (hi ? 'आपकी लोकेशन नहीं मिली। फोन में Location ON करें और ब्राउज़र को अनुमति दें, फिर दोबारा कोशिश करें।'
+              : 'We could not get your location. Turn Location ON, allow it for this browser, then try again.')
+        : (hi ? `आप साइट की लोकेशन पर नहीं हैं (${nearestLocationName}, लगभग ${Math.round(distanceMeters)} मीटर दूर)। अटेंडेंस तभी लगेगी जब आप साइट पर होंगे।`
+              : `You are not at the site location (${nearestLocationName}, about ${Math.round(distanceMeters)} m away). Attendance can be marked only when you are at the site.`);
+      if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = msg; }
+      document.getElementById('att-submit-btn')?.classList.remove('stamping');
+      document.querySelectorAll('.att-mark-btn').forEach(b => b.disabled = false);
+      checkAttendanceFormReady();
+      toast(hi ? 'आप साइट पर नहीं हैं — अटेंडेंस नहीं लगी।' : 'Not at the site — attendance was not marked.', 'error');
+      return;
+    }
     if (st) { st.classList.add(loc ? 'done' : 'warn'); }
     callback(loc, verified, distanceMeters, nearestLocationName);
   };
