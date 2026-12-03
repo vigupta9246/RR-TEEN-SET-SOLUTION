@@ -1107,6 +1107,29 @@
             </table>
             </div>
           </div>
+
+          <h3 style="margin:26px 0 8px;font-size:15px">Advance Requests</h3>
+          <div class="table-card"><div style="overflow-x:auto"><table class="data-table">
+            <thead><tr><th>Worker</th><th>Amount</th><th>Reason</th><th>Applied</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="adv-tbody"></tbody>
+          </table></div></div>
+
+          <h3 style="margin:26px 0 8px;font-size:15px">Missed Punch Corrections</h3>
+          <div class="table-card"><div style="overflow-x:auto"><table class="data-table">
+            <thead><tr><th>Worker</th><th>Date</th><th>In</th><th>Out</th><th>Reason</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="cor-tbody"></tbody>
+          </table></div></div>
+
+          <h3 style="margin:26px 0 8px;font-size:15px">Notice for Workers</h3>
+          <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">Shows on every worker's portal. Don't write anything private — anyone with a worker link can read it.</p>
+          <div class="table-card" style="padding:14px">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="text" id="notice-text" class="form-input" maxlength="300" placeholder="e.g. Kal site band rahegi" style="flex:1;min-width:200px">
+              <input type="date" id="notice-exp" class="form-input" title="Hide after this date (optional)">
+              <button class="btn btn-save" onclick="postNotice()">Post</button>
+            </div>
+            <div id="notice-list" style="margin-top:12px"></div>
+          </div>
         </div>
       </section>
 
@@ -1540,7 +1563,7 @@
 import { reportError, setBtnLoading, generateRealPDF, toCSV, downloadCSV, csvDate, fbDate, ICONS, fmt, esc, isValidEmail, escJsAttr, numberToWordsIndian, getFinancialYear } from "/crm/core.js?v=1";
 import { areaChart, donut } from "/crm/charts.js?v=1";
 import { createCustomerPortal } from "/crm/portal.js?v=1";
-import { createWorkerPortal } from "/crm/attendance.js?v=4";
+import { createWorkerPortal } from "/crm/attendance.js?v=5";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, sendPasswordResetEmail, multiFactor, getMultiFactorResolver, reauthenticateWithCredential, EmailAuthProvider, TotpMultiFactorGenerator, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
@@ -2659,7 +2682,8 @@ window.loadLabour = async () => {
 // gets their own labourRequests array for free every time the portal loads
 // the doc, and staff already load the full allLabour array on this tab.
 function updateLeavePendingBadge() {
-  const count = allLabour.reduce((n, w) => n + (w.leaveRequests || []).filter(r => r.status === 'Pending').length, 0);
+  const pend = a => (a || []).filter(r => r.status === 'Pending').length;
+  const count = allLabour.reduce((n, w) => n + pend(w.leaveRequests) + pend(w.advanceRequests) + pend(w.correctionRequests), 0);
   const badge = document.getElementById('leave-pending-badge');
   if (!badge) return;
   if (count > 0) { badge.textContent = count; badge.style.display = 'inline-block'; badge.className = 'nav-badge'; }
@@ -2670,10 +2694,12 @@ window.loadLeaveRequests = async () => {
   try {
     if (!allLabour.length) allLabour = await fetchCached('labour', 'labour');
     renderLeaveRequests();
+    loadNotices();
   } catch(e) { reportError(e); showLoadError('leaves-tbody', 8, e); }
 };
 
 window.renderLeaveRequests = () => {
+  renderExtraRequests();
   const tbody = document.getElementById('leaves-tbody');
   const rows = [];
   allLabour.filter(w => !w.deleted).forEach(w => {
@@ -2753,6 +2779,108 @@ window.rejectLeaveRequest = async (workerId, reqId) => {
     updateLeavePendingBadge();
     toast('Leave request rejected.', 'success');
   } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+
+// ── ADVANCE / PUNCH-CORRECTION REQUESTS + NOTICES ─────────────────
+// Same array-field-on-labour-doc design as leaveRequests (see above).
+const reqStatusBadge = st => st === 'Approved' ? '<span style="color:var(--green);font-weight:700;font-size:12px">Approved</span>'
+  : st === 'Rejected' ? '<span style="color:var(--red);font-weight:700;font-size:12px">Rejected</span>' : '<span class="badge-draft">Pending</span>';
+const reqBtns = (fnA, fnR, w, r) => `<div class="action-btns">
+  <button onclick="${fnA}('${w}','${r}')" class="btn-icon" title="Approve" aria-label="Approve"><svg viewBox="0 0 24 24" class="ic"><path d="M4 12.5l5 5L20 6.5"/></svg></button>
+  <button onclick="${fnR}('${w}','${r}')" class="btn-icon btn-danger" title="Reject" aria-label="Reject"><svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button></div>`;
+
+function renderExtraRequests() {
+  const adv = [], cor = [];
+  allLabour.filter(w => !w.deleted).forEach(w => {
+    (w.advanceRequests || []).forEach(r => adv.push({ ...r, workerId: w.id, workerName: w.name }));
+    (w.correctionRequests || []).forEach(r => cor.push({ ...r, workerId: w.id, workerName: w.name }));
+  });
+  const byNew = (a, b) => (a.status === 'Pending' ? 0 : 1) - (b.status === 'Pending' ? 0 : 1) || (b.appliedAt || '').localeCompare(a.appliedAt || '');
+  adv.sort(byNew); cor.sort(byNew);
+  const empty = n => `<tr><td colspan="${n}" style="text-align:center;padding:24px;color:#64748b">Nothing yet</td></tr>`;
+  document.getElementById('adv-tbody').innerHTML = adv.length ? adv.map(r => `<tr>
+    <td><strong>${esc(r.workerName)}</strong></td><td class="mono">₹${fmt(r.amount)}</td><td>${esc(r.reason || '—')}</td>
+    <td><small>${r.appliedAt ? new Date(r.appliedAt).toLocaleDateString('en-IN') : '—'}</small></td><td>${reqStatusBadge(r.status)}</td>
+    <td>${r.status === 'Pending' ? reqBtns('approveAdvanceRequest', 'rejectAdvanceRequest', r.workerId, r.id) : `<small style="color:#94a3b8">${esc(r.decidedBy || '')}</small>`}</td></tr>`).join('') : empty(6);
+  document.getElementById('cor-tbody').innerHTML = cor.length ? cor.map(r => `<tr>
+    <td><strong>${esc(r.workerName)}</strong></td><td>${esc(r.date)}</td><td>${esc(r.inTime || '—')}</td><td>${esc(r.outTime || '—')}</td><td>${esc(r.reason || '—')}</td>
+    <td>${reqStatusBadge(r.status)}</td>
+    <td>${r.status === 'Pending' ? reqBtns('approveCorrectionRequest', 'rejectCorrectionRequest', r.workerId, r.id) : `<small style="color:#94a3b8">${esc(r.decidedBy || '')}</small>`}</td></tr>`).join('') : empty(7);
+}
+
+async function setRequestStatus(workerId, field, reqId, status) {
+  const w = allLabour.find(x => x.id === workerId); if (!w) return;
+  const newReqs = (w[field] || []).map(r => r.id === reqId ? { ...r, status, decidedAt: new Date().toISOString(), decidedBy: auth.currentUser?.email || null } : r);
+  await updateDoc(doc(db, 'labour', workerId), { [field]: newReqs });
+  invalidateCache('labour');
+  allLabour = await fetchCached('labour', 'labour');
+  renderLeaveRequests(); updateLeavePendingBadge();
+}
+
+// Approve advance = open the normal payment form pre-filled as an Advance.
+// The request only flips to Approved once that payment is actually saved.
+window._pendingAdvance = null;
+window.approveAdvanceRequest = (workerId, reqId) => {
+  const w = allLabour.find(x => x.id === workerId); const r = (w?.advanceRequests || []).find(x => x.id === reqId); if (!r) return;
+  openLabourPayModal(workerId);
+  document.getElementById('lb-pay-amount').value = r.amount;
+  document.getElementById('lb-pay-type').value = 'Advance';
+  document.getElementById('lb-pay-note').value = 'Advance request' + (r.reason ? ': ' + r.reason : '');
+  window._pendingAdvance = { workerId, reqId };
+};
+window.rejectAdvanceRequest = async (workerId, reqId) => {
+  if (!await confirmDialog('Reject this advance request?', { title: 'Reject Advance', confirmText: 'Reject' })) return;
+  try { await setRequestStatus(workerId, 'advanceRequests', reqId, 'Rejected'); toast('Advance request rejected.', 'success'); }
+  catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+
+// Approve correction = confirm the day's attendance from the times given
+// (hours ≥ full-day threshold → Present, ≥ half-day → Half Day, else Absent)
+// and store those times on the day's record.
+window.approveCorrectionRequest = async (workerId, reqId) => {
+  const w = allLabour.find(x => x.id === workerId); const r = (w?.correctionRequests || []).find(x => x.id === reqId); if (!r) return;
+  if (!r.inTime || !r.outTime) { toast('This request has only one time — set that day manually in Attendance.', 'warning'); return; }
+  const [ih, im] = r.inTime.split(':').map(Number), [oh, om] = r.outTime.split(':').map(Number);
+  const hours = Math.max(0, ((oh * 60 + om) - (ih * 60 + im)) / 60);
+  const full = window._attHourThresholds?.fullDayHours ?? 8, half = window._attHourThresholds?.halfDayHours ?? 4;
+  const status = hours >= full ? 'Present' : hours >= half ? 'Half Day' : 'Absent';
+  if (!await confirmDialog(`${w.name}, ${r.date}: ${r.inTime} → ${r.outTime} (${hours.toFixed(1)} h).\n\nMark this day as ${status}?`, { title: 'Approve Correction', confirmText: 'Approve' })) return;
+  try {
+    await markAttendance(workerId, r.date, status, true);
+    await updateDoc(doc(db, 'attendance', `${workerId}_${r.date}`), { correctedByOffice: true, correctionIn: r.inTime, correctionOut: r.outTime, hoursWorked: Math.round(hours * 100) / 100 });
+    await setRequestStatus(workerId, 'correctionRequests', reqId, 'Approved');
+    toast(`Day marked ${status}.`, 'success');
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+window.rejectCorrectionRequest = async (workerId, reqId) => {
+  if (!await confirmDialog('Reject this correction?', { title: 'Reject Correction', confirmText: 'Reject' })) return;
+  try { await setRequestStatus(workerId, 'correctionRequests', reqId, 'Rejected'); toast('Correction rejected.', 'success'); }
+  catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+
+window.loadNotices = async () => {
+  try {
+    const snap = await getDocs(collection(db, 'notices'));
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    document.getElementById('notice-list').innerHTML = list.length ? list.map(n => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--border,#e5e7eb)">
+      <div style="font-size:13px">${esc(n.text)}<br><small style="color:var(--muted)">${esc((n.createdAt || '').slice(0, 10))}${n.expiresAt ? ' · hides after ' + esc(n.expiresAt) : ''}</small></div>
+      <button onclick="deleteNotice('${n.id}')" class="btn-icon btn-danger" title="Delete notice" aria-label="Delete notice">${ICONS.trash}</button></div>`).join('') : '<small style="color:var(--muted)">No notices posted.</small>';
+  } catch(e) { reportError(e); }
+};
+window.postNotice = async () => {
+  const text = document.getElementById('notice-text').value.trim(), exp = document.getElementById('notice-exp').value;
+  if (!text) { toast('Write the notice first.', 'warning'); return; }
+  try {
+    const data = { text, active: true, createdAt: new Date().toISOString(), createdBy: auth.currentUser?.email || null };
+    if (exp) data.expiresAt = exp;
+    await addDoc(collection(db, 'notices'), data);
+    document.getElementById('notice-text').value = ''; document.getElementById('notice-exp').value = '';
+    toast('Notice posted. Workers will see it on their portal.', 'success'); loadNotices();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+window.deleteNotice = async (id) => {
+  if (!await confirmDialog('Delete this notice?', { title: 'Delete Notice', confirmText: 'Delete' })) return;
+  try { await deleteDoc(doc(db, 'notices', id)); loadNotices(); } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
 };
 
 window.renderLabourList = (search='') => {
@@ -3175,6 +3303,7 @@ window.openLabourPayModal = (id) => {
 };
 
 window.closeLabourPayModal = () => {
+  window._pendingAdvance = null;
   document.getElementById('labour-pay-modal').style.display = 'none';
   activeLabourPaymentId = null;
 };
@@ -3204,6 +3333,10 @@ window.saveLabourPayment = async (btn) => {
       tx.update(labRef, { totalPaid: (lab.totalPaid || 0) + amount });
     });
     logActivity('wage_payment', `₹${fmt(amount)} ${type === 'Advance' ? 'advance ' : ''}paid to ${labourName}${note?' — '+note:''}`);
+    if (window._pendingAdvance && window._pendingAdvance.workerId === activeLabourPaymentId) {
+      const pa = window._pendingAdvance; window._pendingAdvance = null;
+      try { await setRequestStatus(pa.workerId, 'advanceRequests', pa.reqId, 'Approved'); } catch(e) { reportError(e); }
+    }
     toast(`${type === 'Advance' ? 'Advance' : 'Payment'} recorded!`, 'success');
     invalidateCache('labour');
     setBtnLoading(btn, false);
@@ -7377,7 +7510,7 @@ window.resetInvoiceForm();
 // Public screens live in crm/. They switch the page away from the staff login.
 const enterPortalMode = () => { PORTAL_MODE = true; };
 createCustomerPortal({ db, doc, getDoc, reportError, generateRealPDF, ICONS, fmt, esc, buildQtHTML, buildInvHTML, invoiceStatusOf, enterPortalMode }).initPortalIfNeeded();
-createWorkerPortal({ db, doc, getDoc, setDoc, updateDoc, reportError, generateRealPDF, haversineMeters, buildSalarySlipHTML, animateCount, fmt, esc, todayLocalDateStr, fmtTime, enterPortalMode }).initAttendanceIfNeeded();
+createWorkerPortal({ db, collection, getDocs, doc, getDoc, setDoc, updateDoc, reportError, generateRealPDF, haversineMeters, buildSalarySlipHTML, animateCount, fmt, esc, todayLocalDateStr, fmtTime, enterPortalMode }).initAttendanceIfNeeded();
 </script>
 <script src="https://instant.page/5.2.0" type="module" integrity="sha384-jnZyxPjiipYXnSU0ygqeac2q7CVYMbh84q0uHVRRxEtvFPiQYbXWUorga2aqZJ0z"></script>
 </body>

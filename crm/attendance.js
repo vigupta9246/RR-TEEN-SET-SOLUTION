@@ -1,7 +1,7 @@
 // Public worker screen: self-marked attendance, calendar, leave, salary slip.
 // Moved out of quotation-system.html. Everything it needs is passed in.
 export function createWorkerPortal(deps) {
-const { db, doc, getDoc, setDoc, updateDoc, reportError, generateRealPDF, haversineMeters, buildSalarySlipHTML, animateCount, fmt, esc, todayLocalDateStr, fmtTime, enterPortalMode } = deps;
+const { db, collection, getDocs, doc, getDoc, setDoc, updateDoc, reportError, generateRealPDF, haversineMeters, buildSalarySlipHTML, animateCount, fmt, esc, todayLocalDateStr, fmtTime, enterPortalMode } = deps;
 
 // ── WORKER SELF-MARK ATTENDANCE (public, no login) ───────────────
 
@@ -41,6 +41,16 @@ async function renderAttendanceMarkPage(labourId, token) {
         halfDayHours = typeof d.halfDayHours === 'number' ? d.halfDayHours : 4;
       }
     } catch(e) { /* non-fatal — attendance still works without verification/thresholds */ }
+
+    // Office notices (public-read collection). Non-fatal if missing/blocked.
+    let notices = [];
+    try {
+      const nSnap = await getDocs(collection(db, 'notices'));
+      notices = nSnap.docs.map(d => d.data())
+        .filter(n => n && n.active !== false && n.text && (!n.expiresAt || n.expiresAt >= today))
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 3);
+    } catch(e) { /* notices are optional */ }
+    window._attNotices = notices;
 
     window._attWorker = worker;
     window._attToday = today;
@@ -229,6 +239,29 @@ function renderEmpLeaveTab(worker) {
     <div class="portal-card">
       <div class="portal-cname" style="font-size:14px">Your Leave History</div>
       <div style="margin-top:12px">${historyHtml}</div>
+    </div>
+    <div class="portal-card">
+      <div class="portal-cname" style="font-size:14px">Request an Advance</div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="form-group"><label class="form-label" for="adv-amt">Amount (₹)</label><input type="number" inputmode="numeric" id="adv-amt" class="form-input" min="1" max="50000" placeholder="e.g. 2000"></div>
+        <div class="form-group"><label class="form-label" for="adv-reason">Reason</label><input type="text" id="adv-reason" class="form-input" maxlength="300" placeholder="e.g. Medical"></div>
+      </div>
+      <button class="btn btn-save" style="width:100%;justify-content:center;margin-top:12px" onclick="submitAdvanceRequest()">Send Request</button>
+    </div>
+    <div class="portal-card">
+      <div class="portal-cname" style="font-size:14px">Missed Punch Correction</div>
+      <div class="portal-ptype">Forgot to punch? Tell the office the right times — they will check and fix it.</div>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="form-group span-2"><label class="form-label" for="cor-date">Date</label><input type="date" id="cor-date" class="form-input" max="${esc(window._attToday||'')}"></div>
+        <div class="form-group"><label class="form-label" for="cor-in">Time In</label><input type="time" id="cor-in" class="form-input"></div>
+        <div class="form-group"><label class="form-label" for="cor-out">Time Out</label><input type="time" id="cor-out" class="form-input"></div>
+        <div class="form-group span-2"><label class="form-label" for="cor-reason">Reason</label><input type="text" id="cor-reason" class="form-input" maxlength="300" placeholder="e.g. Phone was off"></div>
+      </div>
+      <button class="btn btn-save" style="width:100%;justify-content:center;margin-top:12px" onclick="submitCorrectionRequest()">Send Correction</button>
+    </div>
+    <div class="portal-card">
+      <div class="portal-cname" style="font-size:14px">Your Requests</div>
+      <div style="margin-top:12px">${requestsHistoryHTML(worker)}</div>
     </div>`;
 
   // Animate the ruler fill + number a tick after paint so the CSS
@@ -240,6 +273,59 @@ function renderEmpLeaveTab(worker) {
     animateCount('leave-ring-num', remaining);
   });
 }
+
+function requestsHistoryHTML(worker) {
+  const rows = [
+    ...(worker.advanceRequests || []).map(r => ({ at: r.appliedAt, t: `Advance ₹${r.amount}`, sub: r.reason, st: r.status })),
+    ...(worker.correctionRequests || []).map(r => ({ at: r.appliedAt, t: `Correction ${r.date}`, sub: `${r.inTime || '—'} → ${r.outTime || '—'}${r.reason ? ' · ' + r.reason : ''}`, st: r.status }))
+  ].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  if (!rows.length) return `<div style="text-align:center;color:var(--muted);font-size:12.5px;padding:16px 0">No requests yet</div>`;
+  return rows.map(r => {
+    const color = r.st === 'Approved' ? 'var(--green)' : r.st === 'Rejected' ? 'var(--red)' : 'var(--orange)';
+    return `<div class="emp-leave-history-row"><div><strong>${esc(r.t)}</strong><br><small style="color:var(--muted)">${esc(r.sub || '—')}</small></div><span style="color:${color};font-weight:700;font-size:12px">${esc(r.st)}</span></div>`;
+  }).join('');
+}
+
+// Appends ONE new Pending entry to an array field on the worker's own labour
+// doc (same shape-locked rule as leaveRequests). Read-modify-write so
+// nothing already there is lost.
+async function appendWorkerRequest(worker, field, item) {
+  const labRef = doc(db, 'labour', worker.id);
+  const snap = await getDoc(labRef);
+  const current = snap.data()[field] || [];
+  const entry = { id: crypto.randomUUID(), ...item, status: 'Pending', appliedAt: new Date().toISOString() };
+  await updateDoc(labRef, { [field]: [...current, entry] });
+  worker[field] = [...current, entry];
+}
+
+window.submitAdvanceRequest = async () => {
+  const worker = window._attWorker;
+  const amount = Math.round(Number(document.getElementById('adv-amt').value));
+  const reason = document.getElementById('adv-reason').value.trim();
+  if (!(amount >= 1 && amount <= 50000)) { toast('Enter an amount between ₹1 and ₹50,000.', 'warning'); return; }
+  try {
+    await appendWorkerRequest(worker, 'advanceRequests', { amount, reason });
+    toast('Advance request sent to the office.', 'success');
+    renderEmpLeaveTab(worker);
+  } catch(e) { reportError(e); toast('Could not send — please try again.', 'error'); }
+};
+
+window.submitCorrectionRequest = async () => {
+  const worker = window._attWorker;
+  const date = document.getElementById('cor-date').value;
+  const inTime = document.getElementById('cor-in').value;
+  const outTime = document.getElementById('cor-out').value;
+  const reason = document.getElementById('cor-reason').value.trim();
+  if (!date) { toast('Please pick the date.', 'warning'); return; }
+  if (date > (window._attToday || date)) { toast('Date cannot be in the future.', 'warning'); return; }
+  if (!inTime && !outTime) { toast('Enter at least one time.', 'warning'); return; }
+  if (inTime && outTime && outTime <= inTime) { toast('Time Out must be after Time In.', 'warning'); return; }
+  try {
+    await appendWorkerRequest(worker, 'correctionRequests', { date, inTime, outTime, reason });
+    toast('Correction sent to the office.', 'success');
+    renderEmpLeaveTab(worker);
+  } catch(e) { reportError(e); toast('Could not send — please try again.', 'error'); }
+};
 
 window.submitEmpLeaveRequest = async () => {
   const worker = window._attWorker;
@@ -565,7 +651,7 @@ function renderAttendanceCompletedView(worker, state) {
   const hrs = state.hoursWorked || 0;
   const h = Math.floor(hrs), m = Math.round((hrs - h) * 60);
   const tone = state.status === 'Present' ? 'ok' : state.status === 'Half Day' ? 'half' : 'low';
-  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
+  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}${noticesHTML()}
     <div class="pt-card pt-done pt-${tone}">
       <div class="pt-check"><svg viewBox="0 0 24 24" class="ic"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
       <div class="pt-done-title">${T('dayLogged')} · ${esc(state.status)}</div>
@@ -580,13 +666,22 @@ function renderAttendanceCompletedView(worker, state) {
 // capture, not a file picker) are both required before the button
 // enables. See setWorkerPin()/generateAttendanceLink() for why: the link
 // alone isn't meant to be sufficient to mark someone's attendance.
+function noticesHTML() {
+  const list = window._attNotices || [];
+  if (!list.length) return '';
+  return `<div class="pt-card" style="border-left:4px solid var(--p-accent,#3b5bdb)">
+    <div class="pt-card-title">📢 Office Notice</div>
+    ${list.map(n => `<div style="font-size:13.5px;padding:4px 0">${esc(n.text)}${n.createdAt ? `<br><small style="color:var(--muted)">${esc(String(n.createdAt).slice(0,10))}</small>` : ''}</div>`).join('')}
+  </div>`;
+}
+
 function renderAttendanceForm(mode, worker, localState) {
   window._attPhotoData = null;
   const isTimeOut = mode === 'timeout';
   const status = isTimeOut
     ? `<div class="pt-status on"><i></i>${T('workingSince')} ${esc(localState.timeInDisplay)}${localState.timeInVerified ? '' : ' · ' + T('unverified')}</div><div class="pt-elapsed" id="pt-elapsed">0h 00m 00s</div>`
     : `<div class="pt-status"><i></i>${T('notIn')}</div>`;
-  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
+  document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}${noticesHTML()}
     <div class="pt-card pt-clockcard">
       <div class="pt-clock" id="pt-clock">--:--:--</div>
       ${status}
