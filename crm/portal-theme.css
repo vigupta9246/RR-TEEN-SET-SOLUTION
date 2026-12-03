@@ -105,3 +105,31 @@
 #attendance-screen .mat-cell{border-color:transparent;border-radius:10px}
 #attendance-screen .mat-cell.mat-today{box-shadow:0 0 0 2px #3b5bdb}
 #attendance-screen .emp-month-nav button{border:1px solid #e8ebf2;border-radius:10px;background:#fff;color:#1c2333}
+
+/* language toggle */
+#attendance-screen .portal-topbar{justify-content:flex-start}
+.lang-toggle{margin-left:auto;position:relative;z-index:2;background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 14px;font:700 13px inherit;font-family:inherit;cursor:pointer;min-height:36px}
+.lang-toggle:active{transform:scale(.96)}
+/* insights */
+.pt-insights{display:flex;gap:14px;align-items:center}
+.pt-ring{--p:0;width:104px;height:104px;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(closest-side,#fff 74%,transparent 76% 100%),conic-gradient(#12945f calc(var(--p)*1%),#e8ebf2 0)}
+.pt-ring b{font-size:22px;font-weight:800;line-height:1}
+.pt-ring span{font-size:10.5px;font-weight:700;color:#6b7488;margin-top:3px}
+.pt-streak{flex:1;background:linear-gradient(135deg,#fff4e0,#ffe8c2);border-radius:16px;padding:14px;text-align:center}
+.pt-streak b{display:block;font-size:34px;font-weight:800;color:#e67700;line-height:1}
+.pt-streak b::before{content:'🔥 ';font-size:22px}
+.pt-streak span{font-size:12px;font-weight:700;color:#a35a00}
+.pt-week-title{display:flex;justify-content:space-between;margin:16px 0 8px;font-size:12.5px;font-weight:700;color:#6b7488}
+.pt-week-title b{color:#1c2333}
+.pt-bars{display:flex;gap:8px;align-items:flex-end;height:80px}
+.pt-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.pt-bar i{display:block;width:100%;min-height:4px;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#3b5bdb,#748ffc);transition:height .6s}
+.pt-bar span{font-size:10.5px;font-weight:700;color:#98a1b3}
+/* install card */
+.pt-install{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.pt-install b{display:block;font-size:14px}
+.pt-install span{display:block;font-size:12px;color:#6b7488;margin-top:2px;line-height:1.45}
+.pt-install .hi{color:#3b5bdb;font-weight:600}
+.pt-install button{flex:none;padding:10px 18px}
+.pt-install button[hidden]{display:none}

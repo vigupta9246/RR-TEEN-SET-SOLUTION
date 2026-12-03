@@ -66,7 +66,7 @@
 </script>
 <link rel="stylesheet" href="/crm/crm.css?v=2">
 <link rel="stylesheet" href="/crm/theme.css?v=9">
-<link rel="stylesheet" href="/crm/portal-theme.css?v=3">
+<link rel="stylesheet" href="/crm/portal-theme.css?v=4">
 </head>
 <body>
 
@@ -127,6 +127,7 @@
       <div class="portal-wordmark">R.R Teen Set Solution</div>
       <div class="portal-tagline">Employee Portal</div>
     </div>
+    <button type="button" id="lang-toggle" class="lang-toggle" onclick="togglePortalLang()" aria-label="Change language">हिंदी</button>
   </div>
   <div id="emp-portal-tabs" class="emp-portal-tabs" style="display:none">
     <button class="emp-tab-btn active" id="emp-tab-attendance" onclick="showEmpTab('attendance')"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg><span>Time In/Out</span></button>
@@ -1539,7 +1540,7 @@
 import { reportError, setBtnLoading, generateRealPDF, toCSV, downloadCSV, csvDate, fbDate, ICONS, fmt, esc, isValidEmail, escJsAttr, numberToWordsIndian, getFinancialYear } from "/crm/core.js?v=1";
 import { areaChart, donut } from "/crm/charts.js?v=1";
 import { createCustomerPortal } from "/crm/portal.js?v=1";
-import { createWorkerPortal } from "/crm/attendance.js?v=2";
+import { createWorkerPortal } from "/crm/attendance.js?v=3";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, sendPasswordResetEmail, multiFactor, getMultiFactorResolver, reauthenticateWithCredential, EmailAuthProvider, TotpMultiFactorGenerator, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
