@@ -48,6 +48,7 @@ async function renderAttendanceMarkPage(labourId, token) {
     window._attHourThresholds = { fullDayHours, halfDayHours };
 
     document.getElementById('emp-portal-tabs').style.display = 'flex';
+    applyPortalLang();
     showEmpTab('attendance');
   } catch(e) {
     reportError(e);
@@ -378,6 +379,55 @@ function renderEmpProfileTab(worker) {
 }
 
 
+// ── Language (English / हिंदी) ────────────────────────────────────
+// Workers pick once; the choice is remembered on this phone. Home, punch,
+// done screen and the tab bar are translated; Leave/Salary/Profile stay English for now.
+const STR = {
+  en: { morning:'Good morning', afternoon:'Good afternoon', evening:'Good evening', team:'Team',
+    notIn:'Not punched in yet', workingSince:'Working since', unverified:'location unverified',
+    verifyIn:'Verify to punch in', verifyOut:'Verify to punch out', pin:'PIN', selfie:'Selfie', loc:'Location',
+    enterPin:'Enter your 4-digit PIN', takeSelfie:'Take a selfie', tapCam:'Tap to open camera',
+    punchIn:'Punch In', punchOut:'Punch Out', locNote:'Your location is checked when you press the button',
+    privacy:'Photo, location and time are used only for attendance and wages.',
+    monthSoFar:'so far', present:'Present', half:'Half day', leave:'Leave', absent:'Absent', earned:'Earned this month',
+    secTitle:'Secure punch', secBody:'Your PIN is checked by the server, your selfie and location are recorded with the time, and this link works only for you. Never share your link or PIN.',
+    dayLogged:'Day logged', worked:'worked', waiting:'Waiting for office confirmation. Open this link again tomorrow.',
+    insights:'Your month', attPct:'Attendance', streak:'Day streak', week:'Hours this week', noData:'No data yet',
+    install:'Add to Home Screen', installSub:'Open your attendance in one tap, like an app.', installBtn:'Add', iosHint:'On iPhone: tap Share, then "Add to Home Screen".',
+    tabs:{attendance:'Time In/Out',calendar:'Calendar',leave:'Leave',salary:'Salary Slip',profile:'Profile'} },
+  hi: { morning:'सुप्रभात', afternoon:'नमस्ते', evening:'शुभ संध्या', team:'टीम',
+    notIn:'अभी पंच इन नहीं किया', workingSince:'काम शुरू:', unverified:'लोकेशन जांची नहीं गई',
+    verifyIn:'पंच इन के लिए जांच', verifyOut:'पंच आउट के लिए जांच', pin:'पिन', selfie:'सेल्फी', loc:'लोकेशन',
+    enterPin:'अपना 4 अंकों का पिन डालें', takeSelfie:'सेल्फी लें', tapCam:'कैमरा खोलने के लिए दबाएं',
+    punchIn:'पंच इन', punchOut:'पंच आउट', locNote:'बटन दबाने पर आपकी लोकेशन जांची जाएगी',
+    privacy:'फोटो, लोकेशन और समय सिर्फ हाज़िरी और वेतन के लिए इस्तेमाल होते हैं।',
+    monthSoFar:'अब तक', present:'हाज़िर', half:'आधा दिन', leave:'छुट्टी', absent:'गैरहाज़िर', earned:'इस महीने की कमाई',
+    secTitle:'सुरक्षित पंच', secBody:'आपका पिन सर्वर जांचता है, सेल्फी और लोकेशन समय के साथ दर्ज होती है, और यह लिंक सिर्फ आपके लिए है। अपना लिंक या पिन किसी को न दें।',
+    dayLogged:'आज की हाज़िरी दर्ज', worked:'काम किया', waiting:'ऑफिस की पुष्टि का इंतज़ार है। कल यही लिंक फिर खोलें।',
+    insights:'आपका महीना', attPct:'हाज़िरी', streak:'लगातार दिन', week:'इस हफ्ते के घंटे', noData:'अभी डेटा नहीं',
+    install:'होम स्क्रीन पर जोड़ें', installSub:'ऐप की तरह एक टैप में हाज़िरी खोलें।', installBtn:'जोड़ें', iosHint:'iPhone में: Share दबाएं, फिर "Add to Home Screen"।',
+    tabs:{attendance:'पंच',calendar:'कैलेंडर',leave:'छुट्टी',salary:'सैलरी स्लिप',profile:'प्रोफाइल'} }
+};
+let _lang = 'en';
+try { _lang = localStorage.getItem('rrts_portal_lang') === 'hi' ? 'hi' : 'en'; } catch(e) {}
+const T = k => (STR[_lang][k] ?? STR.en[k]);
+function applyPortalLang() {
+  Object.entries(STR[_lang].tabs).forEach(([k, v]) => { const sp = document.querySelector(`#emp-tab-${k} span`); if (sp) sp.textContent = v; });
+  const b = document.getElementById('lang-toggle'); if (b) b.textContent = _lang === 'hi' ? 'English' : 'हिंदी';
+  document.documentElement.lang = _lang === 'hi' ? 'hi' : 'en';
+}
+window.togglePortalLang = () => {
+  _lang = _lang === 'hi' ? 'en' : 'hi';
+  try { localStorage.setItem('rrts_portal_lang', _lang); } catch(e) {}
+  applyPortalLang();
+  const active = document.querySelector('.emp-tab-btn.active')?.id.replace('emp-tab-', '') || 'attendance';
+  showEmpTab(active);
+};
+// Android Chrome offers a real install prompt; keep the event so our own button can trigger it.
+let _installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); _installEvt = e; document.getElementById('pt-install-btn')?.removeAttribute('hidden'); });
+window.portalInstall = async () => { if (!_installEvt) return; _installEvt.prompt(); try { await _installEvt.userChoice; } catch(e) {} _installEvt = null; document.getElementById('pt-install')?.remove(); };
+
 // ── Home (Time In/Out) screen ─────────────────────────────────────
 // Greeting + live clock + today's status, the 3 verification steps the
 // server/phone really performs (PIN, selfie, location), the punch button,
@@ -403,39 +453,78 @@ function startPortalClock(timeInAt) {
 
 function portalGreeting(worker) {
   const h = new Date().getHours();
-  const hi = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const hi = h < 12 ? T('morning') : h < 17 ? T('afternoon') : T('evening');
   const first = (worker.name || '').trim().split(/\s+/)[0] || 'there';
-  const date = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<div class="pt-hello"><div class="pt-hi">${hi},</div><div class="pt-name">${esc(first)}</div><div class="pt-date">${esc(date)} · ${esc(worker.role || 'Team')}</div></div>`;
+  const date = new Date().toLocaleDateString(_lang === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<div class="pt-hello"><div class="pt-hi">${hi},</div><div class="pt-name">${esc(first)}</div><div class="pt-date">${esc(date)} · ${esc(worker.role || T('team'))}</div></div>`;
 }
 
 function monthSnapshotHTML(worker) {
   const now = new Date();
   const prefix = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-`;
   const summary = worker.attendanceSummary || {};
-  let present = 0, half = 0, leave = 0, absent = 0, earned = 0;
+  let present = 0, half = 0, leave = 0, absent = 0, holiday = 0, earned = 0;
   Object.keys(summary).filter(d => d.startsWith(prefix)).forEach(d => {
     const r = summary[d];
     if (r.status === 'Present') present++; else if (r.status === 'Half Day') half++;
-    else if (r.status === 'Paid Leave') leave++; else if (r.status === 'Absent') absent++;
+    else if (r.status === 'Paid Leave') leave++; else if (r.status === 'Absent') absent++; else if (r.status === 'Holiday') holiday++;
     earned += r.wageAmount || 0;
   });
-  const monthName = now.toLocaleDateString('en-IN', { month: 'long' });
-  return `<div class="pt-card"><div class="pt-card-title">${esc(monthName)} so far</div>
+  const monthName = now.toLocaleDateString(_lang === 'hi' ? 'hi-IN' : 'en-IN', { month: 'long' });
+  // Attendance %: credited days (present, half = 0.5, paid leave, holiday) over all marked days this month.
+  const marked = present + half + leave + absent + holiday;
+  const pct = marked ? Math.round((present + half * 0.5 + leave + holiday) / marked * 100) : null;
+  // Streak: consecutive days, going back from today/yesterday, that were Present or Half Day (holidays/leave don't break it).
+  let streak = 0;
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(now); d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const r = summary[key];
+    if (!r) { if (i === 0) continue; break; }
+    if (r.status === 'Present' || r.status === 'Half Day') streak++;
+    else if (r.status === 'Holiday' || r.status === 'Paid Leave') continue;
+    else break;
+  }
+  // Last 7 days of worked hours (only days the office has confirmed carry hoursWorked).
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now); d.setDate(d.getDate() - i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    days.push({ label: d.toLocaleDateString('en-IN', { weekday: 'narrow' }), hrs: summary[key]?.hoursWorked || 0 });
+  }
+  const maxH = Math.max(8, ...days.map(d => d.hrs));
+  const totalH = days.reduce((a, d) => a + d.hrs, 0);
+  const bars = days.map(d => `<div class="pt-bar" title="${d.hrs ? d.hrs.toFixed(1) + 'h' : ''}"><i style="height:${Math.round(d.hrs / maxH * 100)}%"></i><span>${d.label}</span></div>`).join('');
+  return `<div class="pt-card"><div class="pt-card-title">${esc(monthName)} ${T('monthSoFar')}</div>
     <div class="pt-stats">
-      <div><b class="g">${present}</b><span>Present</span></div>
-      <div><b class="y">${half}</b><span>Half day</span></div>
-      <div><b class="b">${leave}</b><span>Leave</span></div>
-      <div><b class="r">${absent}</b><span>Absent</span></div>
+      <div><b class="g">${present}</b><span>${T('present')}</span></div>
+      <div><b class="y">${half}</b><span>${T('half')}</span></div>
+      <div><b class="b">${leave}</b><span>${T('leave')}</span></div>
+      <div><b class="r">${absent}</b><span>${T('absent')}</span></div>
     </div>
-    <div class="pt-earn"><span>Earned this month</span><b>₹${fmt(earned)}</b></div></div>`;
+    <div class="pt-earn"><span>${T('earned')}</span><b>₹${fmt(earned)}</b></div></div>
+    <div class="pt-card"><div class="pt-card-title">${T('insights')}</div>
+      <div class="pt-insights">
+        <div class="pt-ring" style="--p:${pct ?? 0}"><b>${pct === null ? '—' : pct + '%'}</b><span>${T('attPct')}</span></div>
+        <div class="pt-streak"><b>${streak}</b><span>${T('streak')}</span></div>
+      </div>
+      <div class="pt-week-title"><span>${T('week')}</span><b>${totalH ? totalH.toFixed(1) + 'h' : T('noData')}</b></div>
+      <div class="pt-bars">${bars}</div>
+    </div>${installCardHTML()}`;
+}
+
+function installCardHTML() {
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+  if (standalone) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return `<div class="pt-card pt-install" id="pt-install"><div><b>${T('install')}</b><span>${T('installSub')}</span>${ios ? `<span class="hi">${T('iosHint')}</span>` : ''}</div>
+    <button class="btn btn-save" id="pt-install-btn" onclick="portalInstall()" ${_installEvt ? '' : 'hidden'}>${T('installBtn')}</button></div>`;
 }
 
 const LOCK_IC = `<svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 function securityNoteHTML() {
-  return `<div class="pt-secure">${LOCK_IC}<div><b>Secure punch</b>
-    <span>Your PIN is checked by the server, your selfie and location are recorded with the time, and this link works only for you. Never share your link or PIN.</span>
-    <span class="hi">Aapka PIN server check karta hai. Link aur PIN kisi ko na dein.</span></div></div>`;
+  return `<div class="pt-secure">${LOCK_IC}<div><b>${T('secTitle')}</b>
+    <span>${T('secBody')}</span></div></div>`;
 }
 
 function renderAttendanceCompletedView(worker, state) {
@@ -446,10 +535,10 @@ function renderAttendanceCompletedView(worker, state) {
   document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
     <div class="pt-card pt-done pt-${tone}">
       <div class="pt-check"><svg viewBox="0 0 24 24" class="ic"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-      <div class="pt-done-title">Day logged · ${esc(state.status)}</div>
+      <div class="pt-done-title">${T('dayLogged')} · ${esc(state.status)}</div>
       <div class="pt-done-time">${esc(state.timeInDisplay)} <i>→</i> ${esc(state.timeOutDisplay)}</div>
-      <div class="pt-done-hrs">${h}h ${m}m worked</div>
-      <div class="pt-done-note">Waiting for office confirmation. Open this link again tomorrow.</div>
+      <div class="pt-done-hrs">${h}h ${m}m ${T('worked')}</div>
+      <div class="pt-done-note">${T('waiting')}</div>
     </div>
     ${monthSnapshotHTML(worker)}${securityNoteHTML()}`;
 }
@@ -462,44 +551,44 @@ function renderAttendanceForm(mode, worker, localState) {
   window._attPhotoData = null;
   const isTimeOut = mode === 'timeout';
   const status = isTimeOut
-    ? `<div class="pt-status on"><i></i>Working since ${esc(localState.timeInDisplay)}${localState.timeInVerified ? '' : ' · location unverified'}</div><div class="pt-elapsed" id="pt-elapsed">0h 00m 00s</div>`
-    : `<div class="pt-status"><i></i>Not punched in yet</div>`;
+    ? `<div class="pt-status on"><i></i>${T('workingSince')} ${esc(localState.timeInDisplay)}${localState.timeInVerified ? '' : ' · ' + T('unverified')}</div><div class="pt-elapsed" id="pt-elapsed">0h 00m 00s</div>`
+    : `<div class="pt-status"><i></i>${T('notIn')}</div>`;
   document.getElementById('attendance-body').innerHTML = `${portalGreeting(worker)}
     <div class="pt-card pt-clockcard">
       <div class="pt-clock" id="pt-clock">--:--:--</div>
       ${status}
     </div>
     <div class="pt-card">
-      <div class="pt-card-title">Verify to ${isTimeOut ? 'punch out' : 'punch in'}</div>
+      <div class="pt-card-title">${isTimeOut ? T('verifyOut') : T('verifyIn')}</div>
       <div class="pt-steps">
-        <div class="pt-step" id="vstep-pin"><b>1</b><span>PIN</span></div>
-        <div class="pt-step" id="vstep-photo"><b>2</b><span>Selfie</span></div>
-        <div class="pt-step" id="vstep-loc"><b>3</b><span>Location</span></div>
+        <div class="pt-step" id="vstep-pin"><b>1</b><span>${T('pin')}</span></div>
+        <div class="pt-step" id="vstep-photo"><b>2</b><span>${T('selfie')}</span></div>
+        <div class="pt-step" id="vstep-loc"><b>3</b><span>${T('loc')}</span></div>
       </div>
       <div class="form-group" style="text-align:center">
-        <label class="form-label" style="display:block;text-align:center;margin-bottom:8px">Enter your 4-digit PIN</label>
+        <label class="form-label" style="display:block;text-align:center;margin-bottom:8px">${T('enterPin')}</label>
         <div class="pin-box-row">
           ${[0,1,2,3].map(i => `<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" class="pin-box" data-pin-idx="${i}" aria-label="PIN digit ${i+1}" oninput="handlePinBoxInput(this,${i})" onkeydown="handlePinBoxKeydown(event,${i})">`).join('')}
         </div>
       </div>
       <div class="form-group" style="text-align:center;margin-top:16px">
-        <label class="form-label" style="display:block;text-align:center;margin-bottom:2px">Take a selfie</label>
+        <label class="form-label" style="display:block;text-align:center;margin-bottom:2px">${T('takeSelfie')}</label>
         <div class="selfie-picker">
           <label class="selfie-circle" id="selfie-circle" for="att-photo-input">
             <svg viewBox="0 0 24 24" class="selfie-placeholder-ic" fill="none" stroke-width="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
             <div class="selfie-camera-badge"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13.5" r="3.5"/></svg></div>
             <input type="file" accept="image/*" capture="user" id="att-photo-input" onchange="handleAttendancePhotoSelect(this.files)">
           </label>
-          <div class="selfie-hint" id="selfie-hint">Tap to open camera</div>
+          <div class="selfie-hint" id="selfie-hint">${T('tapCam')}</div>
         </div>
       </div>
       <div class="att-mark-grid">
         <button class="att-mark-btn ${isTimeOut?'att-mark-absent':'att-mark-present'}" id="att-submit-btn" onclick="${isTimeOut?'submitTimeOut()':'submitTimeIn()'}" disabled>
-          <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> ${isTimeOut?'Punch Out':'Punch In'}
+          <svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg> ${isTimeOut?T('punchOut'):T('punchIn')}
         </button>
       </div>
-      <div class="att-gps-status" id="att-gps-line" style="justify-content:center;margin-top:12px">Your location is checked when you press the button</div>
-      <p class="pt-privacy">Photo, location and time are used only for attendance and wages. · Photo, location aur samay sirf hazri aur vetan ke liye.</p>
+      <div class="att-gps-status" id="att-gps-line" style="justify-content:center;margin-top:12px">${T('locNote')}</div>
+      <p class="pt-privacy">${T('privacy')}</p>
     </div>
     ${monthSnapshotHTML(worker)}${securityNoteHTML()}`;
   startPortalClock(isTimeOut ? localState.timeInAt : null);
