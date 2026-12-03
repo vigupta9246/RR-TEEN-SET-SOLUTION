@@ -375,8 +375,41 @@ function renderEmpProfileTab(worker) {
         <div class="emp-profile-row"><span class="lbl">Total Paid (lifetime)</span><span class="val">₹${fmt(worker.totalPaid||0)}</span></div>
       </div>
       <div style="margin-top:16px;font-size:11.5px;color:var(--muted);text-align:center">Bookmark this page — use the same link every day.</div>
+    </div>
+    <div class="portal-card" style="margin-top:14px">
+      <div class="portal-cname" style="font-size:16px">Change my PIN</div>
+      <div class="portal-ptype">Pick a new 4-digit PIN that only you know. Your old PIN is checked first.</div>
+      <div style="display:grid;gap:10px;margin-top:14px">
+        <input type="password" inputmode="numeric" maxlength="4" autocomplete="off" id="cp-old" class="form-input" placeholder="Current PIN" aria-label="Current PIN">
+        <input type="password" inputmode="numeric" maxlength="4" autocomplete="off" id="cp-new" class="form-input" placeholder="New PIN (4 digits)" aria-label="New PIN">
+        <input type="password" inputmode="numeric" maxlength="4" autocomplete="off" id="cp-new2" class="form-input" placeholder="Repeat new PIN" aria-label="Repeat new PIN">
+        <button class="btn btn-save" id="cp-btn" onclick="changeMyPin()">Change PIN</button>
+        <div class="att-gps-status" id="cp-msg" style="justify-content:center"></div>
+      </div>
     </div>`;
 }
+
+window.changeMyPin = async () => {
+  const worker = window._attWorker; if (!worker) return;
+  const oldPin = document.getElementById('cp-old').value.trim(), np = document.getElementById('cp-new').value.trim(), np2 = document.getElementById('cp-new2').value.trim();
+  const msg = document.getElementById('cp-msg'), btn = document.getElementById('cp-btn');
+  const fail = t => { msg.className = 'att-gps-status att-gps-fail'; msg.textContent = t; };
+  if (!/^\d{4}$/.test(oldPin) || !/^\d{4}$/.test(np)) return fail('PINs must be exactly 4 digits.');
+  if (np !== np2) return fail('The new PINs do not match.');
+  if (np === oldPin) return fail('New PIN must be different from the old one.');
+  btn.disabled = true; msg.className = 'att-gps-status'; msg.textContent = 'Checking…';
+  const token = new URLSearchParams(location.search).get('token'), today = window._attToday || todayLocalDateStr();
+  try {
+    const n = await claimPinSlot(worker, token, today, oldPin);
+    if (!n) { btn.disabled = false; return fail(lockedMsg()); }
+    try {
+      await updateDoc(doc(db, 'labourPins', worker.id), { pin: np, token, date: today, attemptN: n, updatedAt: new Date().toISOString() });
+    } catch (e) { btn.disabled = false; return fail(`Old PIN is incorrect (${MAX_PIN_TRIES - n} tries left today).`); }
+    ['cp-old','cp-new','cp-new2'].forEach(i => { document.getElementById(i).value = ''; });
+    msg.className = 'att-gps-status'; msg.style.color = 'var(--p-green)'; msg.textContent = 'PIN changed. Use the new PIN from now on.';
+    btn.disabled = false;
+  } catch (e) { reportError(e); btn.disabled = false; fail('Could not change PIN. Please try again.'); }
+};
 
 
 // ── Language (English / हिंदी) ────────────────────────────────────
@@ -691,6 +724,26 @@ function captureGpsAndVerify(callback) {
   );
 }
 
+// ── PIN attempt slots ──────────────────────────────────────────────
+// Every PIN entry first claims one of 8 per-day slots (pinAttempts doc). The
+// rules only let 8 such docs exist per worker per day, which is what limits
+// guessing. A denied create means that slot is already used — try the next.
+const MAX_PIN_TRIES = 8;
+async function claimPinSlot(worker, token, date, pin) {
+  for (let n = 1; n <= MAX_PIN_TRIES; n++) {
+    try {
+      await setDoc(doc(db, 'pinAttempts', `${worker.id}_${date}_${n}`), { labourId: worker.id, token, date, n, pin });
+      return n;
+    } catch (e) {
+      if (e && e.code !== 'permission-denied') throw e;
+    }
+  }
+  return null; // every slot taken: locked for today (or the new rules aren't published yet)
+}
+const lockedMsg = () => _lang === 'hi'
+  ? 'आज के लिए पिन की कोशिशें खत्म हो गईं। कृपया ऑफिस से संपर्क करें।'
+  : 'Too many PIN attempts today. Please contact the office to unlock.';
+
 window.submitTimeIn = () => {
   const pin = getPinBoxValue();
   const photo = window._attPhotoData;
@@ -702,7 +755,8 @@ window.submitTimeIn = () => {
     const gpsLine = document.getElementById('att-gps-line');
     const nowIso = new Date().toISOString();
     try {
-      await setDoc(doc(db, 'attendance', `${worker.id}_${today}`), {
+      const attemptN = await claimPinSlot(worker, token, today, pin);
+      const payload = {
         labourId: worker.id, token, pin, date: today,
         markedBy: 'self', confirmed: false, labourName: worker.name,
         timeIn: {
@@ -710,13 +764,20 @@ window.submitTimeIn = () => {
           location: loc ? { lat: loc.lat, lng: loc.lng } : null,
           verified, distanceMeters, nearestLocationName
         }
-      }, { merge: true });
-      const localState = { timeInAt: nowIso, timeInDisplay: fmtTime(nowIso), timeInVerified: verified };
+      };
+      if (attemptN) payload.attemptN = attemptN; // no slot = old rules still live, legacy PIN check
+      try {
+        await setDoc(doc(db, 'attendance', `${worker.id}_${today}`), payload, { merge: true });
+      } catch (e) {
+        e.pinTriesLeft = attemptN ? MAX_PIN_TRIES - attemptN : 0; e.locked = !attemptN;
+        throw e;
+      }
+      const localState = { timeInAt: nowIso, timeInDisplay: fmtTime(nowIso), timeInVerified: verified, attemptN: attemptN || null };
       localStorage.setItem(attLocalKey(worker.id, today), JSON.stringify(localState));
       renderAttendanceForm('timeout', worker, localState);
     } catch(e) {
       reportError(e);
-      if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = 'Incorrect PIN, or could not save — please check and try again.'; }
+      if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = e.locked ? lockedMsg() : `Incorrect PIN, or could not save — please check and try again.${e.pinTriesLeft ? ` (${e.pinTriesLeft} tries left today)` : ''}`; }
       document.querySelectorAll('.att-mark-btn').forEach(b => b.disabled = false);
     }
   });
@@ -741,22 +802,36 @@ window.submitTimeOut = () => {
       const { fullDayHours, halfDayHours } = window._attHourThresholds;
       const status = hoursWorked >= fullDayHours ? 'Present' : hoursWorked >= halfDayHours ? 'Half Day' : 'Absent';
 
-      await setDoc(doc(db, 'attendance', `${worker.id}_${today}`), {
-        labourId: worker.id, token, pin,
+      const outPayload = {
+        labourId: worker.id, token, pin, date: today,
         timeOut: {
           time: timeOutIso, photo,
           location: loc ? { lat: loc.lat, lng: loc.lng } : null,
           verified, distanceMeters, nearestLocationName
         },
         hoursWorked, status
-      }, { merge: true });
+      };
+      const outRef = doc(db, 'attendance', `${worker.id}_${today}`);
+      // First try the slot already verified at Time In (costs no new try); only if
+      // that is rejected (e.g. a different PIN was typed) claim a fresh slot.
+      let written = false;
+      if (localState.attemptN) {
+        try { await setDoc(outRef, { ...outPayload, attemptN: localState.attemptN }, { merge: true }); written = true; } catch (e) { /* fall through */ }
+      }
+      if (!written) {
+        const attemptN = await claimPinSlot(worker, token, today, pin);
+        const p2 = attemptN ? { ...outPayload, attemptN } : outPayload;
+        try { await setDoc(outRef, p2, { merge: true }); }
+        catch (e) { e.pinTriesLeft = attemptN ? MAX_PIN_TRIES - attemptN : 0; e.locked = !attemptN; throw e; }
+        localState.attemptN = attemptN || null;
+      }
 
       const finalState = { ...localState, timeOutAt: timeOutIso, timeOutDisplay: fmtTime(timeOutIso), hoursWorked, status };
       localStorage.setItem(attLocalKey(worker.id, today), JSON.stringify(finalState));
       renderAttendanceCompletedView(worker, finalState);
     } catch(e) {
       reportError(e);
-      if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = 'Incorrect PIN, or could not save — please check and try again.'; }
+      if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = e.locked ? lockedMsg() : `Incorrect PIN, or could not save — please check and try again.${e.pinTriesLeft ? ` (${e.pinTriesLeft} tries left today)` : ''}`; }
       document.querySelectorAll('.att-mark-btn').forEach(b => b.disabled = false);
     }
   });
