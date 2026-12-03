@@ -1540,7 +1540,7 @@
 import { reportError, setBtnLoading, generateRealPDF, toCSV, downloadCSV, csvDate, fbDate, ICONS, fmt, esc, isValidEmail, escJsAttr, numberToWordsIndian, getFinancialYear } from "/crm/core.js?v=1";
 import { areaChart, donut } from "/crm/charts.js?v=1";
 import { createCustomerPortal } from "/crm/portal.js?v=1";
-import { createWorkerPortal } from "/crm/attendance.js?v=3";
+import { createWorkerPortal } from "/crm/attendance.js?v=4";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, sendPasswordResetEmail, multiFactor, getMultiFactorResolver, reauthenticateWithCredential, EmailAuthProvider, TotpMultiFactorGenerator, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
@@ -3143,6 +3143,7 @@ window.renderWageSummary = async () => {
             <td data-label="" class="action-btns">
               <button onclick="openLabourPayModal('${w.id}')" class="btn-icon" title="Record Payment" aria-label="Record Payment">${ICONS.coin}</button>
               <button onclick="viewMonthlyAttendance('${w.id}')" class="btn-icon" title="Monthly Attendance Report" aria-label="Monthly Attendance Report"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></button>
+              <button onclick="unlockWorkerPin('${w.id}')" class="btn-icon" title="Unlock PIN attempts (today)" aria-label="Unlock PIN attempts"><svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></button>
               <button onclick="viewLabourHistory('${w.id}')" class="btn-icon" title="History" aria-label="History">${ICONS.eye}</button>
               <button onclick="openSalarySlipModal('${w.id}')" class="btn-icon" title="Salary Slip PDF" aria-label="Salary Slip PDF">${ICONS.download}</button>
             </td>
@@ -3151,6 +3152,14 @@ window.renderWageSummary = async () => {
   } catch(e) { reportError(e); showLoadError('wages-tbody', 6, e); }
 };
 
+window.unlockWorkerPin = async (id) => {
+  try {
+    const snap = await getDocs(query(collection(db,'pinAttempts'), where('labourId','==',id)));
+    if (snap.empty) { toast('No PIN attempts used — nothing to unlock.','info'); return; }
+    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+    toast('PIN attempts reset. Worker can try again.','success');
+  } catch(e) { reportError(e); toast('Could not unlock: '+(e.message||e),'error'); }
+};
 window.openLabourPayModal = (id) => {
   const w = allLabour.find(x=>x.id===id); if (!w) return;
   activeLabourPaymentId = id;
