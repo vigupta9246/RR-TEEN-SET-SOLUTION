@@ -2777,6 +2777,7 @@ window.renderLabourList = (search='') => {
           <button onclick="editLabour('${w.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
           <button onclick="generateAttendanceLink('${w.id}')" class="btn-icon" title="Get Attendance Link (self-marking)" aria-label="Get Attendance Link (self-marking)">${ICONS.globe}</button>
           <button onclick="setWorkerPin('${w.id}')" class="btn-icon" title="Set/Reset Attendance PIN" aria-label="Set/Reset Attendance PIN">${ICONS.lock}</button>
+          <button onclick="unlockWorkerPin('${w.id}')" class="btn-icon" title="Unlock PIN attempts (today)" aria-label="Unlock PIN attempts"><svg viewBox="0 0 24 24" class="ic"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></button>
           <button onclick="toggleLabourActive('${w.id}')" class="btn-icon" title="${w.active===false?'Reactivate':'Deactivate'}" aria-label="${w.active===false?'Reactivate':'Deactivate'}">${w.active===false?ICONS.restore:ICONS.trash}</button>
           <button onclick="delLabour('${w.id}')" class="btn-icon btn-danger" title="Delete" aria-label="Delete">${ICONS.trash}</button>
         </td>
