@@ -1563,7 +1563,7 @@
 import { reportError, setBtnLoading, generateRealPDF, toCSV, downloadCSV, csvDate, fbDate, ICONS, fmt, esc, isValidEmail, escJsAttr, numberToWordsIndian, getFinancialYear } from "/crm/core.js?v=1";
 import { areaChart, donut } from "/crm/charts.js?v=1";
 import { createCustomerPortal } from "/crm/portal.js?v=1";
-import { createWorkerPortal } from "/crm/attendance.js?v=5";
+import { createWorkerPortal } from "/crm/attendance.js?v=6";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, sendPasswordResetEmail, multiFactor, getMultiFactorResolver, reauthenticateWithCredential, EmailAuthProvider, TotpMultiFactorGenerator, sendEmailVerification }
   from "https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js";
@@ -2880,7 +2880,7 @@ window.postNotice = async () => {
 };
 window.deleteNotice = async (id) => {
   if (!await confirmDialog('Delete this notice?', { title: 'Delete Notice', confirmText: 'Delete' })) return;
-  try { await deleteDoc(doc(db, 'notices', id)); loadNotices(); } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+  try { await deleteDoc(doc(db, 'notices', id)); loadNotices(); toast('Notice deleted.', 'success'); } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
 };
 
 window.renderLabourList = (search='') => {
@@ -3196,7 +3196,7 @@ window.markAttendance = async (labourId, dateStr, status, silent=false) => {
     // this per-call reload — the caller reloads once after the whole
     // batch instead, so marking 20 workers doesn't re-query and re-render
     // the table 20 times in a row.
-    if (!silent) loadAttendanceForDate(); // re-render this row's confirmation badge too
+    if (!silent) { loadAttendanceForDate(); toast(`${w?.name || 'Worker'} marked ${status}.`, 'success'); } // re-render this row's confirmation badge too
   } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
 };
 
@@ -3808,6 +3808,7 @@ window.sendDueReminder = async (id) => {
     await updateDoc(doc(db,'invoices', id), { lastReminderSentAt: serverTimestamp() });
     invalidateCache('invoices');
     loadDashboard();
+    toast('Reminder opened in WhatsApp — press Send there. Reminder time saved.', 'success');
   } catch(e) { reportError(e); }
 };
 
@@ -5031,6 +5032,7 @@ window.updateLeadStatus = async (id, status) => {
   try {
     await updateDoc(doc(db,'leads',id), { status, updatedAt: serverTimestamp() });
     const l = allLeads.find(x=>x.id===id); if (l) l.status = status;
+    toast(`Lead status updated to ${status}.`, 'success');
   } catch(e) {
     reportError(e); toast('Error: ' + e.message, 'error');
     renderLeads(document.getElementById('lead-search-input')?.value || ''); // revert the dropdown to the real saved status
@@ -5656,6 +5658,7 @@ window.updateApplicantStatus = async (id, status) => {
     invalidateCache('jobApplications');
     updateApplicantsBadge();
     renderJobApplicants(document.getElementById('applicant-search-input')?.value || '', true);
+    toast(`Applicant marked ${status}.`, 'success');
   } catch(e) {
     reportError(e); toast('Error: ' + e.message, 'error');
     renderJobApplicants(document.getElementById('applicant-search-input')?.value || ''); // revert dropdown to the real saved status
