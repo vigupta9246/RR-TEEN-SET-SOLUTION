@@ -666,6 +666,27 @@ function renderAttendanceCompletedView(worker, state) {
 // capture, not a file picker) are both required before the button
 // enables. See setWorkerPin()/generateAttendanceLink() for why: the link
 // alone isn't meant to be sufficient to mark someone's attendance.
+// Full-screen "saved" confirmation so the worker is never left wondering
+// whether the punch went through. Closes by tap or after a few seconds.
+function showPunchSuccess(kind, timeText, verified, extra) {
+  document.getElementById('punch-success')?.remove();
+  const hi = _lang === 'hi';
+  const title = kind === 'in' ? (hi ? 'टाइम इन दर्ज हो गया' : 'Time In recorded') : (hi ? 'टाइम आउट दर्ज हो गया' : 'Time Out recorded');
+  const sub = kind === 'in' ? (hi ? 'आज का दिन शुभ हो!' : 'Have a great day at work!') : (hi ? `आज काम किया: ${extra}। धन्यवाद!` : `Worked today: ${extra}. Thank you!`);
+  const ov = document.createElement('div');
+  ov.id = 'punch-success'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-live', 'assertive');
+  ov.innerHTML = `<div class="ps-card"><div class="ps-tick"><svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L20 6.5"/></svg></div>
+    <div class="ps-title">${title}</div><div class="ps-time">${esc(timeText || '')}</div>
+    <div class="ps-sub">${esc(sub)}</div>
+    ${verified ? `<div class="ps-chip">📍 ${hi ? 'साइट लोकेशन वेरिफाई हुई' : 'Site location verified'}</div>` : ''}
+    <button type="button" class="ps-ok">${hi ? 'ठीक है' : 'OK'}</button></div>`;
+  const close = () => ov.remove();
+  ov.addEventListener('click', close);
+  document.body.appendChild(ov);
+  setTimeout(close, 6000);
+  try { navigator.vibrate && navigator.vibrate(60); } catch(e) {}
+}
+
 function noticesHTML() {
   const list = window._attNotices || [];
   if (!list.length) return '';
@@ -888,6 +909,7 @@ window.submitTimeIn = () => {
       const localState = { timeInAt: nowIso, timeInDisplay: fmtTime(nowIso), timeInVerified: verified, attemptN: attemptN || null };
       localStorage.setItem(attLocalKey(worker.id, today), JSON.stringify(localState));
       renderAttendanceForm('timeout', worker, localState);
+      showPunchSuccess('in', localState.timeInDisplay, verified);
     } catch(e) {
       reportError(e);
       if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = e.locked ? lockedMsg() : `Incorrect PIN, or could not save — please check and try again.${e.pinTriesLeft ? ` (${e.pinTriesLeft} tries left today)` : ''}`; }
@@ -942,6 +964,8 @@ window.submitTimeOut = () => {
       const finalState = { ...localState, timeOutAt: timeOutIso, timeOutDisplay: fmtTime(timeOutIso), hoursWorked, status };
       localStorage.setItem(attLocalKey(worker.id, today), JSON.stringify(finalState));
       renderAttendanceCompletedView(worker, finalState);
+      const hh = Math.floor(hoursWorked), mm = Math.round((hoursWorked - hh) * 60);
+      showPunchSuccess('out', finalState.timeOutDisplay, verified, `${hh}h ${mm}m`);
     } catch(e) {
       reportError(e);
       if (gpsLine) { gpsLine.className = 'att-gps-status att-gps-fail'; gpsLine.textContent = e.locked ? lockedMsg() : `Incorrect PIN, or could not save — please check and try again.${e.pinTriesLeft ? ` (${e.pinTriesLeft} tries left today)` : ''}`; }
