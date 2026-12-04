@@ -1067,9 +1067,10 @@
             </div>
             <div class="btn-row">
               <button class="btn btn-reset" onclick="captureCurrentLocation()" type="button"><svg viewBox="0 0 24 24" class="ic"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg> Use My Current Location</button>
-              <button class="btn btn-save" onclick="addAttendanceLocation()"><svg viewBox="0 0 24 24" class="ic"><path d="M4 4h13l3 3v13H4Z"/><rect x="7" y="4" width="8" height="5"/><rect x="7" y="14" width="10" height="6"/></svg> Add Location</button>
+              <button class="btn btn-save" id="loc-save-btn" onclick="addAttendanceLocation()"><svg viewBox="0 0 24 24" class="ic"><path d="M4 4h13l3 3v13H4Z"/><rect x="7" y="4" width="8" height="5"/><rect x="7" y="14" width="10" height="6"/></svg> Add Location</button>
             </div>
           </div>
+          <div id="loc-status" class="holiday-banner" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between"></div>
           <div class="table-card">
             <div style="overflow-x:auto">
             <table class="data-table">
@@ -2470,6 +2471,27 @@ window.captureCurrentLocation = () => {
   );
 };
 
+let editingLocIdx = null, myPos = null;
+window.editAttendanceLocation = (idx) => {
+  const l = (window._attLocations || [])[idx]; if (!l) return;
+  editingLocIdx = idx;
+  document.getElementById('loc-name').value = l.name; document.getElementById('loc-radius').value = l.radiusMeters;
+  document.getElementById('loc-lat').value = l.lat; document.getElementById('loc-lng').value = l.lng;
+  document.getElementById('loc-save-btn').lastChild.textContent = ' Update Location';
+  document.getElementById('loc-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Change name/radius (or re-capture the location), then press Update Location.', 'info', 5000);
+};
+// Test the setup: where am I right now relative to each saved site?
+window.checkMyDistance = () => {
+  if (!navigator.geolocation) { toast('Your browser does not support location.', 'error'); return; }
+  toast('Getting your location…', 'warning', 2500);
+  navigator.geolocation.getCurrentPosition(
+    pos => { myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }; loadAttendanceLocations(); toast('Distances updated — see the Radius column.', 'success'); },
+    err => toast('Could not get your location: ' + err.message, 'error'),
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+};
+
 window.addAttendanceLocation = async () => {
   const name = document.getElementById('loc-name').value.trim();
   const radiusMeters = parseInt(document.getElementById('loc-radius').value, 10) || 200;
@@ -2477,12 +2499,15 @@ window.addAttendanceLocation = async () => {
   const lng = parseFloat(document.getElementById('loc-lng').value);
   if (!name) { toast('Enter a location name.', 'warning'); return; }
   if (isNaN(lat) || isNaN(lng)) { toast('Use "Use My Current Location" to set coordinates first.', 'warning'); return; }
+  if (radiusMeters < 50) toast('Radius below 50 m can reject workers who are really on site (phone GPS drifts 10-30 m). 100-200 m is safer.', 'warning', 6500);
   try {
     const snap = await getDoc(doc(db,'settings','attendanceLocations'));
     const locations = snap.exists() ? (snap.data().locations || []) : [];
-    locations.push({ name, lat, lng, radiusMeters });
+    const editing = Number.isInteger(editingLocIdx) && locations[editingLocIdx];
+    if (editing) locations[editingLocIdx] = { name, lat, lng, radiusMeters }; else locations.push({ name, lat, lng, radiusMeters });
     await setDoc(doc(db,'settings','attendanceLocations'), { locations, updatedAt: serverTimestamp() }, { merge: true });
-    toast('Location added!', 'success');
+    toast(editing ? 'Location updated!' : 'Location added!', 'success');
+    editingLocIdx = null; document.getElementById('loc-save-btn').lastChild.textContent = ' Add Location';
     document.getElementById('loc-name').value = '';
     document.getElementById('loc-lat').value = '';
     document.getElementById('loc-lng').value = '';
@@ -2500,14 +2525,22 @@ window.loadAttendanceLocations = async () => {
     window._attLocations = locations;
     document.getElementById('att-fullday-hours').value = typeof data.fullDayHours === 'number' ? data.fullDayHours : 8;
     document.getElementById('att-halfday-hours').value = typeof data.halfDayHours === 'number' ? data.halfDayHours : 4;
+ window._attHourThresholds = { fullDayHours: typeof data.fullDayHours === 'number' ? data.fullDayHours : 8, halfDayHours: typeof data.halfDayHours === 'number' ? data.halfDayHours : 4 };
+    document.getElementById('loc-status').innerHTML = (locations.length
+      ? `<span>🔒 <strong>Location lock is ON</strong> — workers can punch only within ${locations.length === 1 ? 'this site' : 'one of these ' + locations.length + ' sites'}.</span>`
+      : `<span>⚠️ <strong>No site added — punching is NOT restricted.</strong> Add at least one site to turn the location lock on.</span>`)
+      + `<button class="btn btn-reset" style="padding:6px 12px;font-size:12px" onclick="checkMyDistance()">Check my distance from here</button>`;
     tbody.innerHTML = locations.length === 0
       ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:#64748b">No locations added yet — add one above</td></tr>`
-      : locations.map((l, idx) => `<tr>
+      : locations.map((l, idx) => {
+          const dist = myPos ? haversineMeters(myPos.lat, myPos.lng, l.lat, l.lng) : null;
+          const inside = dist != null && dist <= l.radiusMeters;
+          return `<tr>
           <td><strong>${esc(l.name)}</strong></td>
-          <td class="mono" style="font-size:12px">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</td>
-          <td>${l.radiusMeters} m</td>
-          <td class="action-btns"><button onclick="deleteAttendanceLocation(${idx})" class="btn-icon btn-danger" title="Delete" aria-label="Delete">${ICONS.trash}</button></td>
-        </tr>`).join('');
+          <td class="mono" style="font-size:12px">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}<br><a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px">Open in Maps</a></td>
+          <td>${l.radiusMeters} m${dist != null ? `<br><small style="color:${inside ? 'var(--green)' : 'var(--red)'};font-weight:700">You are ${Math.round(dist)} m away — ${inside ? 'inside ✓' : 'outside ✗'}</small>` : ''}</td>
+          <td class="action-btns"><button onclick="editAttendanceLocation(${idx})" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button><button onclick="deleteAttendanceLocation(${idx})" class="btn-icon btn-danger" title="Delete" aria-label="Delete">${ICONS.trash}</button></td>
+        </tr>`; }).join('');
   } catch(e) { reportError(e); tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--red)">Couldn't load locations</td></tr>`; }
 };
 
@@ -2523,6 +2556,9 @@ window.saveAttendanceHourThresholds = async () => {
 };
 
 window.deleteAttendanceLocation = async (idx) => {
+  const loc = (window._attLocations || [])[idx];
+  const left = (window._attLocations || []).length - 1;
+  if (!await confirmDialog(`Remove "${loc?.name || 'this location'}"?${left === 0 ? '\n\nThis is your only site — after removing it, workers will be able to punch from anywhere.' : ''}`, { title: 'Remove Location', confirmText: 'Remove' })) return;
   const locations = (window._attLocations || []).filter((_, i) => i !== idx);
   try {
     await setDoc(doc(db,'settings','attendanceLocations'), { locations, updatedAt: serverTimestamp() }, { merge: true });
