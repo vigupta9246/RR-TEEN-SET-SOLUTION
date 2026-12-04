@@ -998,12 +998,19 @@
               <label class="form-label" for="att-date">Date</label>
               <input type="date" id="att-date" class="form-input" onchange="loadAttendanceForDate()">
             </div>
+            <div style="display:flex;gap:6px;align-self:flex-end">
+              <button class="btn btn-reset" style="padding:9px 12px;font-size:12px" onclick="shiftAttDay(-1)" aria-label="Previous day">‹</button>
+              <button class="btn btn-reset" style="padding:9px 12px;font-size:12px" onclick="shiftAttDay(0)">Today</button>
+              <button class="btn btn-reset" style="padding:9px 12px;font-size:12px" onclick="shiftAttDay(1)" aria-label="Next day">›</button>
+            </div>
             <button class="btn btn-reset" style="align-self:flex-end;padding:9px 14px;font-size:12px" onclick="markAllPresent()"><svg viewBox="0 0 24 24" class="ic"><path d="M4 12.5l5 5L20 6.5"/></svg> Mark All Present</button>
           </div>
           <div id="att-holiday-banner" class="holiday-banner" style="display:none">
             <span id="att-holiday-banner-text"></span>
             <button class="btn btn-save" style="padding:5px 12px;font-size:11.5px" onclick="markAllHoliday()">Mark All As Holiday (Paid)</button>
           </div>
+          <div class="hist-summary" id="att-summary"></div>
+          <div class="pill-row" id="att-pills" role="group" aria-label="Filter attendance"></div>
           <div class="table-card">
             <div style="overflow-x:auto">
             <table class="data-table">
@@ -1060,9 +1067,10 @@
             </div>
             <div class="btn-row">
               <button class="btn btn-reset" onclick="captureCurrentLocation()" type="button"><svg viewBox="0 0 24 24" class="ic"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg> Use My Current Location</button>
-              <button class="btn btn-save" onclick="addAttendanceLocation()"><svg viewBox="0 0 24 24" class="ic"><path d="M4 4h13l3 3v13H4Z"/><rect x="7" y="4" width="8" height="5"/><rect x="7" y="14" width="10" height="6"/></svg> Add Location</button>
+              <button class="btn btn-save" id="loc-save-btn" onclick="addAttendanceLocation()"><svg viewBox="0 0 24 24" class="ic"><path d="M4 4h13l3 3v13H4Z"/><rect x="7" y="4" width="8" height="5"/><rect x="7" y="14" width="10" height="6"/></svg> Add Location</button>
             </div>
           </div>
+          <div id="loc-status" class="holiday-banner" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between"></div>
           <div class="table-card">
             <div style="overflow-x:auto">
             <table class="data-table">
@@ -2463,6 +2471,27 @@ window.captureCurrentLocation = () => {
   );
 };
 
+let editingLocIdx = null, myPos = null;
+window.editAttendanceLocation = (idx) => {
+  const l = (window._attLocations || [])[idx]; if (!l) return;
+  editingLocIdx = idx;
+  document.getElementById('loc-name').value = l.name; document.getElementById('loc-radius').value = l.radiusMeters;
+  document.getElementById('loc-lat').value = l.lat; document.getElementById('loc-lng').value = l.lng;
+  document.getElementById('loc-save-btn').lastChild.textContent = ' Update Location';
+  document.getElementById('loc-name').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Change name/radius (or re-capture the location), then press Update Location.', 'info', 5000);
+};
+// Test the setup: where am I right now relative to each saved site?
+window.checkMyDistance = () => {
+  if (!navigator.geolocation) { toast('Your browser does not support location.', 'error'); return; }
+  toast('Getting your location…', 'warning', 2500);
+  navigator.geolocation.getCurrentPosition(
+    pos => { myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }; loadAttendanceLocations(); toast('Distances updated — see the Radius column.', 'success'); },
+    err => toast('Could not get your location: ' + err.message, 'error'),
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+};
+
 window.addAttendanceLocation = async () => {
   const name = document.getElementById('loc-name').value.trim();
   const radiusMeters = parseInt(document.getElementById('loc-radius').value, 10) || 200;
@@ -2470,12 +2499,15 @@ window.addAttendanceLocation = async () => {
   const lng = parseFloat(document.getElementById('loc-lng').value);
   if (!name) { toast('Enter a location name.', 'warning'); return; }
   if (isNaN(lat) || isNaN(lng)) { toast('Use "Use My Current Location" to set coordinates first.', 'warning'); return; }
+  if (radiusMeters < 50) toast('Radius below 50 m can reject workers who are really on site (phone GPS drifts 10-30 m). 100-200 m is safer.', 'warning', 6500);
   try {
     const snap = await getDoc(doc(db,'settings','attendanceLocations'));
     const locations = snap.exists() ? (snap.data().locations || []) : [];
-    locations.push({ name, lat, lng, radiusMeters });
+    const editing = Number.isInteger(editingLocIdx) && locations[editingLocIdx];
+    if (editing) locations[editingLocIdx] = { name, lat, lng, radiusMeters }; else locations.push({ name, lat, lng, radiusMeters });
     await setDoc(doc(db,'settings','attendanceLocations'), { locations, updatedAt: serverTimestamp() }, { merge: true });
-    toast('Location added!', 'success');
+    toast(editing ? 'Location updated!' : 'Location added!', 'success');
+    editingLocIdx = null; document.getElementById('loc-save-btn').lastChild.textContent = ' Add Location';
     document.getElementById('loc-name').value = '';
     document.getElementById('loc-lat').value = '';
     document.getElementById('loc-lng').value = '';
@@ -2493,14 +2525,22 @@ window.loadAttendanceLocations = async () => {
     window._attLocations = locations;
     document.getElementById('att-fullday-hours').value = typeof data.fullDayHours === 'number' ? data.fullDayHours : 8;
     document.getElementById('att-halfday-hours').value = typeof data.halfDayHours === 'number' ? data.halfDayHours : 4;
+ window._attHourThresholds = { fullDayHours: typeof data.fullDayHours === 'number' ? data.fullDayHours : 8, halfDayHours: typeof data.halfDayHours === 'number' ? data.halfDayHours : 4 };
+    document.getElementById('loc-status').innerHTML = (locations.length
+      ? `<span>🔒 <strong>Location lock is ON</strong> — workers can punch only within ${locations.length === 1 ? 'this site' : 'one of these ' + locations.length + ' sites'}.</span>`
+      : `<span>⚠️ <strong>No site added — punching is NOT restricted.</strong> Add at least one site to turn the location lock on.</span>`)
+      + `<button class="btn btn-reset" style="padding:6px 12px;font-size:12px" onclick="checkMyDistance()">Check my distance from here</button>`;
     tbody.innerHTML = locations.length === 0
       ? `<tr><td colspan="4" style="text-align:center;padding:32px;color:#64748b">No locations added yet — add one above</td></tr>`
-      : locations.map((l, idx) => `<tr>
+      : locations.map((l, idx) => {
+          const dist = myPos ? haversineMeters(myPos.lat, myPos.lng, l.lat, l.lng) : null;
+          const inside = dist != null && dist <= l.radiusMeters;
+          return `<tr>
           <td><strong>${esc(l.name)}</strong></td>
-          <td class="mono" style="font-size:12px">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}</td>
-          <td>${l.radiusMeters} m</td>
-          <td class="action-btns"><button onclick="deleteAttendanceLocation(${idx})" class="btn-icon btn-danger" title="Delete" aria-label="Delete">${ICONS.trash}</button></td>
-        </tr>`).join('');
+          <td class="mono" style="font-size:12px">${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}<br><a href="https://www.google.com/maps?q=${l.lat},${l.lng}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px">Open in Maps</a></td>
+          <td>${l.radiusMeters} m${dist != null ? `<br><small style="color:${inside ? 'var(--green)' : 'var(--red)'};font-weight:700">You are ${Math.round(dist)} m away — ${inside ? 'inside ✓' : 'outside ✗'}</small>` : ''}</td>
+          <td class="action-btns"><button onclick="editAttendanceLocation(${idx})" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button><button onclick="deleteAttendanceLocation(${idx})" class="btn-icon btn-danger" title="Delete" aria-label="Delete">${ICONS.trash}</button></td>
+        </tr>`; }).join('');
   } catch(e) { reportError(e); tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:32px;color:var(--red)">Couldn't load locations</td></tr>`; }
 };
 
@@ -2516,6 +2556,9 @@ window.saveAttendanceHourThresholds = async () => {
 };
 
 window.deleteAttendanceLocation = async (idx) => {
+  const loc = (window._attLocations || [])[idx];
+  const left = (window._attLocations || []).length - 1;
+  if (!await confirmDialog(`Remove "${loc?.name || 'this location'}"?${left === 0 ? '\n\nThis is your only site — after removing it, workers will be able to punch from anywhere.' : ''}`, { title: 'Remove Location', confirmText: 'Remove' })) return;
   const locations = (window._attLocations || []).filter((_, i) => i !== idx);
   try {
     await setDoc(doc(db,'settings','attendanceLocations'), { locations, updatedAt: serverTimestamp() }, { merge: true });
@@ -3070,7 +3113,7 @@ async function updateHolidayBanner(dateStr) {
   try {
     const snap = await getDoc(doc(db,'holidays',dateStr));
     if (snap.exists()) {
-      textEl.textContent = `🎉 ${snap.data().name} — this is a company holiday.`;
+      textEl.textContent = `🎉 ${snap.data().name || 'Holiday'} — this is a company holiday.`;
       banner.style.display = 'flex';
     } else {
       banner.style.display = 'none';
@@ -3078,8 +3121,47 @@ async function updateHolidayBanner(dateStr) {
   } catch(e) { banner.style.display = 'none'; }
 }
 
+// Day navigation + summary/filters + one-tap confirm for self-marked days.
+let attFilter = 'all', attCtx = null;
+window.shiftAttDay = (delta) => {
+  const el = document.getElementById('att-date');
+  if (delta === 0 || !el.value) el.value = todayLocalDateStr();
+  else { const d = new Date(el.value + 'T00:00:00'); d.setDate(d.getDate() + delta); el.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+  loadAttendanceForDate();
+};
+window.setAttPill = k => { attFilter = k; if (attCtx) renderAttendanceRows(attCtx.active, attCtx.marked, attCtx.dateStr); };
+const attNeedsConfirm = m => m && m.markedBy === 'self' && !m.confirmed && m.timeIn && m.timeOut;
+window.confirmAllPending = async () => {
+  if (!attCtx) return;
+  const todo = attCtx.active.filter(w => attNeedsConfirm(attCtx.marked[w.id]) && attCtx.marked[w.id].status);
+  if (!todo.length) return;
+  if (!(await confirmDialog(`Confirm ${todo.length} self-marked attendance entr${todo.length===1?'y':'ies'} for ${attCtx.dateStr} exactly as the workers punched?`, { title: 'Confirm All', confirmText: 'Confirm all' }))) return;
+  try {
+    for (const w of todo) await markAttendance(w.id, attCtx.dateStr, attCtx.marked[w.id].status, true);
+    toast(`${todo.length} attendance entr${todo.length===1?'y':'ies'} confirmed.`, 'success');
+    loadAttendanceForDate();
+  } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
+};
+
 function renderAttendanceRows(active, marked, dateStr) {
+  attCtx = { active, marked, dateStr };
+  const stOf = w => marked[w.id]?.status || null;
+  const cnt = f => active.filter(f).length;
+  const nPresent = cnt(w => ['Present','Half Day'].includes(stOf(w))), nAbsent = cnt(w => stOf(w) === 'Absent'),
+        nLeave = cnt(w => ['Paid Leave','Holiday'].includes(stOf(w))), nUnmarked = cnt(w => !stOf(w)),
+        nConfirm = cnt(w => attNeedsConfirm(marked[w.id]));
+  const dayWage = active.reduce((a,w) => a + (marked[w.id]?.wageAmount || 0), 0);
+  document.getElementById('att-summary').innerHTML =
+    `<div><span>Present / Half</span><b class="g">${nPresent}</b></div><div><span>Absent</span><b${nAbsent?' class="r"':''}>${nAbsent}</b></div><div><span>Leave / Holiday</span><b>${nLeave}</b></div><div><span>Not marked</span><b${nUnmarked?' class="r"':''}>${nUnmarked}</b></div><div><span>Wage for day</span><b>₹${fmt(dayWage)}</b></div>` +
+    (nConfirm ? `<div><span>Waiting for confirmation</span><b class="r">${nConfirm}</b><button class="btn btn-save" style="margin-top:6px;padding:5px 10px;font-size:11.5px" onclick="confirmAllPending()">Confirm all</button></div>` : '');
+  document.getElementById('att-pills').innerHTML = [['all','All',active.length],['unmarked','Not marked',nUnmarked],['confirm','To confirm',nConfirm],['present','Present',nPresent],['absent','Absent',nAbsent]].map(([k,lab,n]) =>
+    `<button type="button" class="pill${attFilter===k?' on':''}" aria-pressed="${attFilter===k}" onclick="setAttPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+  if (attFilter === 'unmarked') active = active.filter(w => !stOf(w));
+  else if (attFilter === 'confirm') active = active.filter(w => attNeedsConfirm(marked[w.id]));
+  else if (attFilter === 'present') active = active.filter(w => ['Present','Half Day'].includes(stOf(w)));
+  else if (attFilter === 'absent') active = active.filter(w => stOf(w) === 'Absent');
   const tbody = document.getElementById('attendance-tbody');
+  if (!active.length) { tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:28px;color:#64748b">No workers in this filter</td></tr>`; return; }
   const photoThumb = (photo, label) => photo ? `<img src="${photo}" alt="${esc(label)}" title="${esc(label)}" style="width:32px;height:32px;object-fit:cover;border-radius:3px;border:1px solid var(--border);cursor:pointer" onclick="window.open(this.src,'_blank')">` : '';
   tbody.innerHTML = active.map(w => {
     const m = marked[w.id];
