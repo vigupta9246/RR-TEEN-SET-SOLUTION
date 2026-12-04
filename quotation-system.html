@@ -969,6 +969,8 @@
             </div>
           </div>
 
+          <div class="hist-summary" id="labour-summary"></div>
+          <div class="pill-row" id="labour-pills" role="group" aria-label="Filter workers"></div>
           <div class="history-controls">
             <div class="search-box">
               <input type="text" id="labour-search-input" class="search-input" placeholder="Search by name or phone..." oninput="renderLabourListDebounced(this.value)">
@@ -2883,16 +2885,37 @@ window.deleteNotice = async (id) => {
   try { await deleteDoc(doc(db, 'notices', id)); loadNotices(); toast('Notice deleted.', 'success'); } catch(e) { reportError(e); toast('Error: ' + e.message, 'error'); }
 };
 
+let labourFilter = 'all';
+window.setLabourPill = k => { labourFilter = k; renderLabourList(document.getElementById('labour-search-input')?.value || ''); };
 window.renderLabourList = (search='') => {
   const tbody = document.getElementById('labour-tbody');
   const showInactive = document.getElementById('labour-show-inactive')?.checked;
   let list = allLabour.filter(w => !w.deleted && (showInactive || w.active !== false));
   if (search) { const s=search.toLowerCase(); list=list.filter(w=>w.name?.toLowerCase().includes(s)||w.phone?.includes(s)); }
   list = [...list].sort((a,b) => (a.name||'').localeCompare(b.name||''));
+  // Summary + quick filters (today's status comes from each worker's attendanceSummary)
+  const todayStr = todayLocalDateStr();
+  const todaySt = w => w.attendanceSummary?.[todayStr]?.status || null;
+  const bal = w => (w.totalEarned||0) - (w.totalPaid||0);
+  const act = list.filter(w => w.active !== false);
+  const presentN = act.filter(w => ['Present','Half Day'].includes(todaySt(w))).length;
+  const unmarked = act.filter(w => !todaySt(w));
+  const dueTotal = act.reduce((a,w)=>a+Math.max(0,bal(w)),0);
+  const pend = a => (a||[]).filter(r => r.status === 'Pending').length;
+  const pendReq = act.reduce((a,w)=>a+pend(w.leaveRequests)+pend(w.advanceRequests)+pend(w.correctionRequests),0);
+  document.getElementById('labour-summary').innerHTML =
+    `<div><span>Active workers</span><b>${act.length}</b></div><div><span>In today</span><b class="g">${presentN}</b></div><div><span>Not marked today</span><b${unmarked.length?' class="r"':''}>${unmarked.length}</b></div><div><span>Total to pay</span><b class="r">₹${fmt(dueTotal)}</b></div>${pendReq?`<div><span>Pending requests</span><b class="r">${pendReq}</b></div>`:''}`;
+  const dueList = act.filter(w => bal(w) > 0);
+  document.getElementById('labour-pills').innerHTML = [['all','All',list.length],['present','In today',presentN],['unmarked','Not marked',unmarked.length],['due','Balance due',dueList.length]].map(([k,lab,n]) =>
+    `<button type="button" class="pill${labourFilter===k?' on':''}" aria-pressed="${labourFilter===k}" onclick="setLabourPill('${k}')">${lab}<i>${n}</i></button>`).join('');
+  if (labourFilter === 'present') list = list.filter(w => ['Present','Half Day'].includes(todaySt(w)));
+  else if (labourFilter === 'unmarked') list = list.filter(w => w.active !== false && !todaySt(w));
+  else if (labourFilter === 'due') list = list.filter(w => w.active !== false && bal(w) > 0).sort((a,b) => bal(b) - bal(a));
   tbody.innerHTML = list.length === 0
     ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:#64748b">No workers found</td></tr>`
     : list.map(w => `<tr${w.active===false?' style="opacity:.55"':''}>
-        <td data-label="Name"><strong>${esc(w.name)}</strong></td>
+        <td data-label="Name"><a href="#" onclick="viewLabourHistory('${w.id}');return false" style="color:inherit"><strong>${esc(w.name)}</strong></a>
+          <br><small style="color:${todaySt(w)?'var(--green)':'#94a3b8'}">${todaySt(w) ? 'Today: ' + esc(todaySt(w)) : 'Not marked today'}</small>${bal(w) > 0 ? ` <small style="color:var(--red)">· ₹${fmt(bal(w))} due</small>` : ''}</td>
         <td data-label="Phone">${esc(w.phone||'—')}</td>
         <td data-label="Role">${esc(w.role||'—')}</td>
         <td data-label="Daily Wage" class="mono">₹${fmt(w.dailyWage||0)}</td>
@@ -2902,6 +2925,7 @@ window.renderLabourList = (search='') => {
           <button onclick="viewLabourHistory('${w.id}')" class="btn-icon" title="History" aria-label="History">${ICONS.eye}</button>
           <button onclick="viewMonthlyAttendance('${w.id}')" class="btn-icon" title="Monthly Attendance Report" aria-label="Monthly Attendance Report"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></svg></button>
           <button onclick="openSalarySlipModal('${w.id}')" class="btn-icon" title="Salary Slip PDF" aria-label="Salary Slip PDF">${ICONS.download}</button>
+          <button onclick="whatsappWorkerSummary('${w.id}')" class="btn-icon" title="WhatsApp salary summary" aria-label="WhatsApp salary summary">${ICONS.chat}</button>
           <button onclick="editLabour('${w.id}')" class="btn-icon" title="Edit" aria-label="Edit">${ICONS.edit}</button>
           <button onclick="generateAttendanceLink('${w.id}')" class="btn-icon" title="Get Attendance Link (self-marking)" aria-label="Get Attendance Link (self-marking)">${ICONS.globe}</button>
           <button onclick="setWorkerPin('${w.id}')" class="btn-icon" title="Set/Reset Attendance PIN" aria-label="Set/Reset Attendance PIN">${ICONS.lock}</button>
@@ -3279,6 +3303,16 @@ window.renderWageSummary = async () => {
           </tr>`;
         }).join('');
   } catch(e) { reportError(e); showLoadError('wages-tbody', 6, e); }
+};
+
+// WhatsApp the worker their running account (earned / paid / balance).
+window.whatsappWorkerSummary = (id) => {
+  const w = allLabour.find(x => x.id === id); if (!w) return;
+  if (!w.phone) { toast('Is worker ka phone number nahi hai.', 'warning'); return; }
+  const earned = w.totalEarned||0, paid = w.totalPaid||0, bal = earned - paid;
+  const msg = `Hello ${w.name}, R.R Teen Set Solution se.\nAapka hisaab:\nKul kamaai: ₹${fmt(earned)}\nAb tak mila: ₹${fmt(paid)}\n${bal >= 0 ? 'Baaki: ₹' + fmt(bal) : 'Advance (aapne zyada liya): ₹' + fmt(-bal)}\nKoi sawal ho to office mein bataiye.`;
+  window.open(waLink(w.phone, msg), '_blank', 'noopener,noreferrer');
+  toast('WhatsApp khul gaya — Send dabaiye.', 'success');
 };
 
 window.unlockWorkerPin = async (id) => {
