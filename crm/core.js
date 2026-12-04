@@ -19,7 +19,7 @@ const TOAST_ICONS = {
   warning: `<svg viewBox="0 0 24 24" class="ic toast-icon"><path d="M12 3 21.5 20H2.5Z"/><line x1="12" y1="9.5" x2="12" y2="14"/><line x1="12" y1="16.7" x2="12" y2="16.71"/></svg>`
 };
 
-window.toast = (message, type = 'success', duration = 4200) => {
+window.toast = (message, type = 'success', duration = 5500) => {
   const container = document.getElementById('toast-container');
   if (!container) { console.warn('Toast:', message); return; }
   const el = document.createElement('div');
