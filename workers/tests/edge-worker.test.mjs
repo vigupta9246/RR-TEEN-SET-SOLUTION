@@ -290,3 +290,19 @@ test('406 applies to existing pages; a missing page with a JSON-only Accept is a
     assert.equal((await missing.json()).code, 'not_found');
   } finally { restore(); }
 });
+
+// ───────── /api/geo (visitor city for the CRM; no IP in the response) ─────────
+test('/api/geo returns only city, region and country from request.cf', async () => {
+  const req = new Request('https://rrteensetsolution.com/api/geo');
+  Object.defineProperty(req, 'cf', { value: { city: 'Noida', region: 'Uttar Pradesh', country: 'IN', asn: 1234 } });
+  const res = await worker.fetch(req);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await res.json(), { city: 'Noida', region: 'Uttar Pradesh', country: 'IN' });
+});
+
+test('/api/geo without cf data returns empty strings, not an error', async () => {
+  const res = await worker.fetch(new Request('https://rrteensetsolution.com/api/geo'));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { city: '', region: '', country: '' });
+});

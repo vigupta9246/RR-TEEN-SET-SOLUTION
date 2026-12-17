@@ -8,6 +8,7 @@ Worker is overwritten by the website's static files on every push.
 |---|---|---|
 | `edge-worker.js` | `rrts-edge` | Runs in front of the site. `Accept: text/markdown` → page as Markdown (`Vary: Accept`, q-values, 406); JSON errors for machines. |
 | `chatbot-worker.js` | `rrts-chatbot-v2` | AI chat proxy (Gemini). Needs Secret `GEMINI_API_KEY`. Answers from `/knowledge.json`. Structured JSON errors. |
+| `edge-worker.js` (also) | `rrts-edge` | `GET /api/geo` returns the visitor's approximate city/region/country (from Cloudflare request data, no IP) for the CRM location analytics. |
 | `sms-worker.js` | `rrts-sms` | Booking confirmation SMS via [httpSMS](https://httpsms.com) (our Android phone). Called by `book-site-visit.html` only after the lead is saved. Text is built server-side; one SMS per number per 24 h; rate-limited. |
 
 These files contain no secrets (the API key lives in a Cloudflare Secret).

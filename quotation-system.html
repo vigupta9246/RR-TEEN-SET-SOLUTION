@@ -468,6 +468,17 @@
         </div>
 
         <div class="type-breakdown" style="margin-top:20px">
+          <div class="breakdown-title"><svg viewBox="0 0 24 24" class="ic"><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg> Where Visitors &amp; Clicks Come From (Last 30 Days)</div>
+          <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Which city's visitors opened which page, and where Call / WhatsApp clicks came from. Location is approximate (from the visitor's internet connection) and is recorded only for visitors who accepted analytics. Activity before this feature went live shows as "Unknown".</div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead><tr><th>Location</th><th>Page</th><th>Visits</th><th>Calls</th><th>WhatsApp</th></tr></thead>
+              <tbody id="mkt-geo-tbody"><tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="type-breakdown" style="margin-top:20px">
           <div class="breakdown-title"><svg viewBox="0 0 24 24" class="ic"><rect x="5" y="4" width="10" height="16"/><rect x="15" y="9" width="4" height="11"/></svg> Website Leads by Service Type</div>
           <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px">Which service people are actually enquiring about through the website's enquiry forms.</div>
           <div id="mkt-service-breakdown">Loading...</div>
@@ -6733,6 +6744,25 @@ async function renderWebsiteMarketing() {
           <td>${d.wa}</td>
         </tr>`).join('');
 
+    // Page x location (last 30 days): where visits and Call/WhatsApp clicks come from.
+    const geoLabel = x => [x.city, x.region].filter(Boolean).join(', ') || (x.country || 'Unknown');
+    const byGeo = {};
+    const bumpGeo = (x, key) => { const k = geoLabel(x) + '||' + (x.page || 'unknown'); (byGeo[k] ||= { visits:0, calls:0, wa:0 })[key]++; };
+    within30(pageViews).forEach(v => bumpGeo(v, 'visits'));
+    within30(calls).forEach(c => bumpGeo(c, 'calls'));
+    within30(wa).forEach(w => bumpGeo(w, 'wa'));
+    const geoRows = Object.entries(byGeo)
+      .sort((a,b) => (b[1].calls + b[1].wa) - (a[1].calls + a[1].wa) || b[1].visits - a[1].visits).slice(0, 30);
+    document.getElementById('mkt-geo-tbody').innerHTML = geoRows.length === 0
+      ? `<tr><td colspan="5" style="text-align:center;padding:20px;color:#64748b">No activity in the last 30 days</td></tr>`
+      : geoRows.map(([k, d]) => { const [loc, page] = k.split('||'); return `<tr>
+          <td><strong>${esc(loc)}</strong></td>
+          <td>${esc(page)}</td>
+          <td>${d.visits}</td>
+          <td>${d.calls}</td>
+          <td>${d.wa}</td>
+        </tr>`; }).join('');
+
     // Leads by service type (ptype), all-time — shows real demand, not just conversions.
     const byService = {};
     websiteLeads.forEach(l => { const t = l.ptype || 'Unspecified'; byService[t] = (byService[t]||0) + 1; });
@@ -6743,6 +6773,7 @@ async function renderWebsiteMarketing() {
   } catch(e) {
     reportError('Website marketing analytics load error:', e);
     document.getElementById('mkt-pages-tbody').innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--red)">Data failed to load.</td></tr>`;
+    const gt = document.getElementById('mkt-geo-tbody'); if (gt) gt.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--red)">Data failed to load.</td></tr>`;
     document.getElementById('mkt-service-breakdown').innerHTML = '<div style="color:var(--red);font-size:14px">Data failed to load.</div>';
   }
 }
