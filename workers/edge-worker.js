@@ -407,6 +407,17 @@ export default {
     const path = url.pathname;
     if (path.startsWith('/cdn-cgi/')) return fetch(request);
 
+    // Approximate visitor location (city level) for the CRM's website analytics.
+    // Read from Cloudflare's own request metadata: no IP address is returned or stored, no third party is called.
+    if (path === '/api/geo') {
+      const cf = request.cf || {};
+      const clean = v => (typeof v === 'string' ? v.slice(0, 60) : '');
+      return new Response(JSON.stringify({ city: clean(cf.city), region: clean(cf.region), country: clean(cf.country) }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' }
+      });
+    }
+
     const accept = request.headers.get('Accept');
     const isApi = path.startsWith('/api/');
     const htmlRoute = isHtmlRoute(path);

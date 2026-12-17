@@ -44,9 +44,33 @@ function analyticsAllowed() {
   try { return !!window.CookieConsent?.getPrefs()?.analytics; } catch (e) { return false; }
 }
 
+// ── Approximate visitor location (city level) ───────────────────
+// Asked once per browser session from our own edge worker (/api/geo),
+// which reads it from Cloudflare's request metadata. No IP address is
+// stored and no third-party service is called. If it is unavailable the
+// event is still logged, just without a location.
+let geo = null;
+try { geo = JSON.parse(sessionStorage.getItem('rr_geo') || 'null'); } catch (e) {}
+const geoReady = geo ? Promise.resolve(geo) : (async () => {
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500);
+    const r = await fetch('/api/geo', { cache: 'no-store', signal: ctl.signal });
+    if (!r.ok) return null;
+    const g = await r.json();
+    if (g && (g.city || g.region || g.country)) {
+      geo = { city: g.city || '', region: g.region || '', country: g.country || '' };
+      try { sessionStorage.setItem('rr_geo', JSON.stringify(geo)); } catch (e) {}
+      return geo;
+    }
+  } catch (e) {}
+  return null;
+})();
+geoReady.then(g => { if (g) geo = g; });
+
 function logEvent(colName, data) {
   if (!analyticsAllowed()) return;
-  addDoc(collection(db, colName), { ...data, page: currentPage(), ts: serverTimestamp() })
+  // Clicks use the location if it is already known (it is loaded with the page); they never wait for it.
+  addDoc(collection(db, colName), { ...data, ...(geo || {}), page: currentPage(), ts: serverTimestamp() })
     .catch(err => console.warn(`[site-tracker] Could not log ${colName}:`, err.message));
 }
 
@@ -79,10 +103,11 @@ let viewLogged = false;
 function logPageView() {
   if (viewLogged || !analyticsAllowed()) return;
   viewLogged = true;
-  logEvent('pageViews', {
+  // Page views may wait briefly for the location (it is fetched in parallel with the page load).
+  geoReady.finally(() => logEvent('pageViews', {
     pageTitle: document.title || '',
     referrer: document.referrer || ''
-  });
+  }));
 }
 logPageView();
 window.addEventListener('cc:consent', logPageView);
