@@ -11,11 +11,13 @@
   document.addEventListener('input', fill);
   document.addEventListener('click', function () { setTimeout(fill, 0); setTimeout(fill, 600); });
 
+  // highlight the price once, when a slider is released
   var price = document.getElementById('res-price');
-  if (price) new MutationObserver(function () {
-    fill();
-    price.classList.remove('v2-bump'); void price.offsetWidth; price.classList.add('v2-bump');
-  }).observe(price, { childList: true, characterData: true, subtree: true });
+  document.addEventListener('change', function () {
+    if (!price) return;
+    price.classList.remove('v2-bump');
+    requestAnimationFrame(function () { price.classList.add('v2-bump'); });
+  });
   fill(); setTimeout(fill, 500);
 
   var cta = document.querySelector('.v2-cta');
@@ -26,15 +28,4 @@
   // tap the drawing to build the shed again
   var art = document.querySelector('.v2-art');
   if (art) art.addEventListener('click', function () { art.innerHTML = art.innerHTML; });
-
-  if (reduce || !window.IntersectionObserver || matchMedia('(max-width:767px)').matches) return;
-  var io = new IntersectionObserver(function (es) {
-    es.forEach(function (e) {
-      if (!e.isIntersecting) return;
-      e.target.classList.add('v2-in'); io.unobserve(e.target);
-    });
-  }, { rootMargin: '0px 0px -40px 0px' });
-  [].forEach.call(document.querySelectorAll('.calc-main .cg'), function (el) {
-    el.classList.add('v2-rv'); io.observe(el);
-  });
 })();

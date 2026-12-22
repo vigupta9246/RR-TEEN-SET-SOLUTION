@@ -19,14 +19,12 @@ section.calc-page-hero::after{display:none}
  .calc-page-hero .calc-hero-sub,.calc-page-hero .calc-hero-stats{margin-left:0}
 }
 /* build animation */
-.v2-art .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:v2draw .7s ease forwards;animation-delay:var(--d)}
-.v2-art .pn{opacity:0;animation:v2drop .5s cubic-bezier(.2,.8,.3,1.2) forwards;animation-delay:var(--d)}
-.v2-art .fd{opacity:0;animation:v2fade .6s ease forwards;animation-delay:var(--d)}
-.v2-art .spark{opacity:0;animation:v2spark 2.4s ease-in-out infinite;animation-delay:var(--d)}
+.v2-art .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:v2draw .35s ease forwards;animation-delay:var(--d)}
+.v2-art .pn{opacity:0;animation:v2drop .3s cubic-bezier(.2,.8,.3,1.2) forwards;animation-delay:var(--d)}
+.v2-art .fd{opacity:0;animation:v2fade .3s ease forwards;animation-delay:var(--d)}
 @keyframes v2draw{to{stroke-dashoffset:0}}
 @keyframes v2drop{from{opacity:0;transform:translateY(-26px)}to{opacity:1;transform:none}}
 @keyframes v2fade{to{opacity:1}}
-@keyframes v2spark{0%,70%,100%{opacity:0}75%,85%{opacity:1}}
 
 .trust-strip{display:none!important} /* repeated the hero numbers */
 
@@ -55,16 +53,13 @@ input[type=range].calc-slider::-moz-range-thumb{width:14px;height:14px;border-ra
 @keyframes v2bump{40%{transform:scale(1.07);text-shadow:0 0 22px rgba(255,154,31,.7)}}
 .cc-seg{transition:width .5s ease}
 
-/* scroll reveal (class added by JS only) */
-.v2-rv{opacity:0;transform:translateY(22px);transition:opacity .5s ease,transform .5s ease}
-.v2-rv.v2-in{opacity:1;transform:none}
 
 @media(max-width:480px){
  .calc-page-hero .calc-hero-sub{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){
  .v2-art .ln,.v2-art .pn,.v2-art .fd{animation:none;opacity:1;stroke-dashoffset:0}
- .v2-art .spark,#res-price.v2-bump,.stype-card.active .stype-icon svg{animation:none}
+ #res-price.v2-bump,.stype-card.active .stype-icon svg{animation:none}
 }
 @media(max-width:767px){#back-to-top{display:none!important}}
 @media(max-width:480px){#res-price{font-size:clamp(30px,10vw,42px);white-space:nowrap}}
@@ -112,3 +107,9 @@ html[data-theme="dark"] :is(.pv-rotate-btn,.pv-auto-toggle,.pv-preset-btn:not(.i
  .v2-art{max-width:230px}
  .calc-main{padding-top:14px!important}
 }
+
+/* Phones: stop endless decorative effects that keep the processor busy */
+@media(max-width:767px){
+ .preview-tilt-inner::after,.xbtn-dot,.fab-btn{animation:none!important}
+}
+.preview-loading.is-hidden .preview-spinner{animation:none}
