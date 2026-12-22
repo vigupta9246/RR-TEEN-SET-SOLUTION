@@ -60,7 +60,6 @@ input[type=range].calc-slider::-moz-range-thumb{width:14px;height:14px;border-ra
 .v2-rv.v2-in{opacity:1;transform:none}
 
 @media(max-width:480px){
- .logo-tag{display:none}
  .calc-page-hero .calc-hero-sub{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){
