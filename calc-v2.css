@@ -75,3 +75,26 @@ input[type=range].calc-slider::-moz-range-thumb{width:14px;height:14px;border-ra
 [data-theme="dark"] .compare-toggle-btn{background:#1c2333}
 [data-theme="dark"] #geo-btn{background:#1c2333!important;border-color:#30363d!important;color:#9db8ff!important}
 [data-theme="dark"] .stype-grid .stype-card .stype-icon,[data-theme="dark"] .stype-grid .stype-card .stype-icon svg{color:#e6edf3!important}[data-theme="dark"] .stype-grid .stype-card.active .stype-icon,[data-theme="dark"] .stype-grid .stype-card.active .stype-icon svg{color:#ff9a4d!important}
+
+/* ── Dark theme: whole page ── */
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="dark"] :is(.lead-title,.share-title,.rate-section h2,.section-title,.faq-q,.faq-question,.testi-name){color:#e6edf3!important}
+html[data-theme="dark"] .section-title span{color:#8fabff}
+html[data-theme="dark"] :is(.lead-sub,.share-sub,.cta-disclaimer,.rate-section p,.rate-note,.faq-a,.faq-a p,.testi-text,.testi-meta,.pv-hint,.compare-diff,.compare-vs){color:#aab6c8!important}
+html[data-theme="dark"] .compare-diff strong{color:#ff9a4d}
+/* cards and fields that stayed white */
+html[data-theme="dark"] :is(.share-wrap,.cmp-card,.testi-card){background:#1c2333!important;border-color:#30363d!important;box-shadow:none}
+html[data-theme="dark"] .cmp-card.cmp-win{border-color:#ff6f00!important}
+html[data-theme="dark"] :is(.cmp-lbl,.cmp-price){color:#e6edf3!important}
+html[data-theme="dark"] .cmp-rate{color:#aab6c8!important}
+html[data-theme="dark"] :is(.lf-field input,.compare-sel-row select){background:#111827!important;border-color:#3b4556!important;color:#e6edf3!important}
+html[data-theme="dark"] .lf-field input::placeholder{color:#8492a8}
+html[data-theme="dark"] .xbtn.xbtn-call{background:#1c2333!important;border-color:#3b4556!important;color:#e6edf3!important}
+html[data-theme="dark"] .xbtn.xbtn-call *{color:inherit}
+/* rate table */
+html[data-theme="dark"] .rate-section td{background:#161b22!important;border-color:#30363d!important;color:#d5deea!important}
+html[data-theme="dark"] .rate-section tr:nth-child(even) td{background:#1c2333!important}
+html[data-theme="dark"] .compare-panel .compare-inner{background:#161b22!important;border-color:#30363d!important}
+html[data-theme="dark"] .compare-panel,html[data-theme="dark"] .compare-diff{background:#161b22!important;border-color:#30363d!important}
+html[data-theme="dark"] .lf-field input::placeholder{color:#9aa8bd!important;opacity:1}
+html[data-theme="dark"] :is(.pv-rotate-btn,.pv-auto-toggle,.pv-preset-btn:not(.is-active)){background:#1c2333!important;border-color:#3b4556!important;color:#d5deea!important}
