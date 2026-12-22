@@ -27,7 +27,7 @@
   var art = document.querySelector('.v2-art');
   if (art) art.addEventListener('click', function () { art.innerHTML = art.innerHTML; });
 
-  if (reduce || !window.IntersectionObserver) return;
+  if (reduce || !window.IntersectionObserver || matchMedia('(max-width:767px)').matches) return;
   var io = new IntersectionObserver(function (es) {
     es.forEach(function (e) {
       if (!e.isIntersecting) return;
