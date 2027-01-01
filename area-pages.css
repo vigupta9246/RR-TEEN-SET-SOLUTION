@@ -1,40 +1,39 @@
 /* Delhi industrial-area landing pages — R.R Teen Set Solution
    Uses the site's CSS variables from style.css so light/dark themes work. */
-.ap{--ap-ink:var(--text,#0a1628);--ap-mute:var(--text-muted,#4b5a6e);--ap-line:var(--border,#c5cbe3);--ap-card:var(--bg-card,#fff);--ap-bg:var(--bg,#fff);--ap-alt:var(--bg-alt,#efe2ba);--ap-blue:var(--blue,#4056a1);--ap-navy:var(--navy,#16264f);--ap-acc:var(--accent,#f13c20);--ap-btn:var(--accent-btn,#c92d14);--ap-r:18px;color:var(--ap-ink);overflow-x:clip}
-[data-theme="dark"] .ap{--ap-alt:var(--bg-alt,#141c33)}
+.ap{--ap-ink:var(--text,#10192b);--ap-mute:var(--text-muted,#4b5565);--ap-line:var(--border,#e0e3eb);--ap-card:var(--bg-card,#fff);--ap-bg:var(--bg,#fff);--ap-alt:var(--bg-alt,#f4f2ec);--ap-blue:var(--blue,#2d4a8a);--ap-navy:var(--navy,#132245);--ap-acc:var(--accent,#e03a1e);--ap-btn:var(--accent-btn,#c92d14);--ap-r:8px;color:var(--ap-ink);overflow-x:clip}
+[data-theme="dark"] .ap{--ap-alt:var(--bg-alt,#141922)}
 .ap *{box-sizing:border-box}
 .ap-wrap{max-width:1100px;margin:0 auto;padding:0 5%}
-.ap h2{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:clamp(28px,4vw,40px);letter-spacing:1px;line-height:1.1;margin:0 0 14px;color:var(--ap-ink)}
-.ap h3{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:22px;letter-spacing:.6px;margin:0 0 8px;color:var(--ap-ink)}
-.ap p{font-size:15.5px;line-height:1.85;color:var(--ap-mute);margin:0 0 15px}
+.ap h2{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:clamp(28px,4vw,40px);letter-spacing:.9px;line-height:1.1;margin:0 0 14px;color:var(--ap-ink)}
+.ap h3{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:22px;letter-spacing:.5px;margin:0 0 8px;color:var(--ap-ink)}
+.ap p{font-size:15.5px;line-height:1.8;color:var(--ap-mute);margin:0 0 15px}
 .ap a.ap-link{color:var(--blue-t,var(--ap-blue));font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.ap-eyebrow{display:inline-block;font-size:12px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--accent-text,#b82a12);margin-bottom:10px}
+.ap-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--accent-text,#b82a12);margin-bottom:10px}
+.ap-eyebrow::before{content:"";width:18px;height:2px;background:currentColor;display:inline-block}
 [data-theme="dark"] .ap-eyebrow{color:var(--accent-t,#ff7a5c)}
 .ap-sec{padding:64px 0}
 .ap-sec.alt{background:var(--ap-alt)}
 
 /* HERO */
-.ap-hero{position:relative;background:radial-gradient(1200px 500px at 85% -10%,rgba(92,113,176,.45),transparent 60%),linear-gradient(135deg,#0a1628 0%,#16264f 55%,#213d72 100%);color:#fff;padding:118px 0 120px;overflow:hidden}
-.ap-hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(180deg,#000 10%,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000 10%,transparent 85%)}
+.ap-hero{position:relative;background:#112042;border-bottom:3px solid var(--ap-acc);color:#fff;padding:112px 0 108px;overflow:hidden}
+.ap-hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);background-size:64px 64px;pointer-events:none}
 .ap-hero .ap-wrap{position:relative;z-index:2;display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center}
-.ap-hero h1{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:clamp(36px,5.4vw,64px);line-height:1.02;letter-spacing:1.2px;margin:6px 0 16px;color:#fff}
-.ap-hero h1 em{font-style:normal;color:#ffb347}
-.ap-hero .ap-sub{font-size:16px;line-height:1.75;color:rgba(255,255,255,.82);max-width:560px;margin-bottom:22px}
-.ap-hero .ap-eyebrow{color:#ffb347}
+.ap-hero h1{font-family:var(--font-h,'Bebas Neue',sans-serif);font-size:clamp(36px,5.2vw,60px);line-height:1.02;letter-spacing:1px;margin:6px 0 16px;color:#fff}
+.ap-hero h1 em{font-style:normal;color:#f0b43c}
+.ap-hero .ap-sub{font-size:16px;line-height:1.72;color:rgba(255,255,255,.84);max-width:560px;margin-bottom:22px}
+.ap-hero .ap-eyebrow{color:#f0b43c}
 .ap-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
-.ap-chip{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;padding:6px 13px;border-radius:99px;font-size:12.5px;font-weight:700;backdrop-filter:blur(4px)}
+.ap-chip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.22);color:#fff;padding:5px 12px;border-radius:4px;font-size:12px;font-weight:600;letter-spacing:.02em}
 .ap-cta-row{display:flex;gap:12px;flex-wrap:wrap}
-.ap-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 26px;min-height:48px;border-radius:12px;font-weight:800;font-size:14.5px;text-decoration:none;transition:transform .2s,box-shadow .2s}
-.ap-btn:hover{transform:translateY(-2px)}
-.ap-btn.pri{background:var(--ap-btn,#c92d14);color:#fff;box-shadow:0 12px 28px rgba(201,45,20,.35)}
-.ap-btn.ghost{background:rgba(255,255,255,.08);color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+.ap-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 24px;min-height:46px;border-radius:5px;font-weight:700;font-size:14px;text-decoration:none;transition:transform .18s,background .18s}
+.ap-btn:hover{transform:translateY(-1px)}
+.ap-btn.pri{background:var(--ap-btn,#c92d14);color:#fff;box-shadow:none}
+.ap-btn.pri:hover{background:#ab240f}
+.ap-btn.ghost{background:rgba(255,255,255,.06);color:#fff;border:1.5px solid rgba(255,255,255,.45)}
 .ap-hero-art{position:relative}
-.ap-hero-art svg{width:100%;height:auto;display:block;filter:drop-shadow(0 20px 40px rgba(0,0,0,.35))}
-.ap-float{position:absolute;border-radius:50%;filter:blur(40px);opacity:.5;animation:apFloat 9s ease-in-out infinite}
-.ap-float.a{width:240px;height:240px;background:#4056a1;top:-60px;left:-50px}
-.ap-float.b{width:200px;height:200px;background:#f13c20;opacity:.22;bottom:-40px;right:8%;animation-delay:-4s}
-@keyframes apFloat{50%{transform:translate(18px,-22px) scale(1.08)}}
-.ap-wave{position:absolute;left:0;right:0;bottom:-1px;height:60px;z-index:2;line-height:0}
+.ap-hero-art svg{width:100%;height:auto;display:block}
+.ap-float{display:none!important}
+.ap-wave{position:absolute;left:0;right:0;bottom:-1px;height:60px;z-index:2;line-height:0;display:none}
 .ap-wave svg{width:100%;height:100%;display:block}
 .ap-wave path{fill:var(--ap-bg)}
 

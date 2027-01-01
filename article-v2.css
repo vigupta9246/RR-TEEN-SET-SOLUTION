@@ -4,10 +4,10 @@
    Motion: only figures / charts animate (draw-on-view). Respects reduced motion.
 ════════════════════════════════════════════════════════════ */
 :root{
-  --av-ink:#16264f; --av-text:#27344d; --av-muted:#55647c;
-  --av-paper:#ffffff; --av-panel:#f7f2e3; --av-panel-2:#efe6c8; --av-line:#d8cca4;
-  --av-blue:#4056a1; --av-gold:#d79922; --av-gold-t:#8a5d06; --av-red:#f13c20; --av-red-t:#b82a12;
-  --av-ok:#0f7a3d; --av-grid:rgba(215,153,34,.16);
+  --av-ink:#132245; --av-text:#27344d; --av-muted:#556070;
+  --av-paper:#ffffff; --av-panel:#f5f4f0; --av-panel-2:#ebe9e2; --av-line:#dce0e8;
+  --av-blue:#2d4a8a; --av-gold:#d79922; --av-gold-t:#8f6008; --av-red:#c92d14; --av-red-t:#b82a12;
+  --av-ok:#0f7a3d; --av-grid:rgba(255,255,255,.04);
 }
 [data-theme="dark"]{
   --av-ink:#e8eefc; --av-text:#c9d4e6; --av-muted:#9aa7bd;
